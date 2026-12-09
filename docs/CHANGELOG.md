@@ -1,5 +1,24 @@
 # LogiStat — Changelog
 
+## 2026-12-09 — Audyt techniczny: zależności, kontener, bezpieczeństwo, dokumentacja
+
+### Zmienione
+- Wszystkie biblioteki przypięte co do wersji (także pośrednie) — testy, CI i serwery
+  działają na tych samych. Podbite: Flask 3.1.3, Werkzeug 3.1.9 (znane podatności),
+  SQLAlchemy 2.1.10, gunicorn 27.0.1, psycopg2-binary 2.9.13; Node 22 w CI.
+- Kontener aplikacji nie działa jako root i ma healthcheck.
+- Wykresy (Chart.js) i fonty serwowane z aplikacji, nie z internetu — działają na
+  stanowiskach bez dostępu do sieci, bez wysyłania adresów IP do Google.
+- Nagłówki bezpieczeństwa (CSP, ochrona przed osadzeniem w ramce) i odrzucanie zapisów
+  wysłanych z innej strony (także z innej aplikacji pod domeną firmową).
+- `docs/API.md` i `docs/DATABASE_SPEC.md` generowane z kodu
+  (`scripts/generuj_dokumentacje.py`) — test pilnuje, że są aktualne.
+  `docs/REVIEW.md` uzupełniony o zasady od 24.10.
+
+### Uwaga
+- Wpisy CHANGELOG między 2026-10-24 a 2026-12-09 nie były prowadzone — historia tych
+  zmian jest w `docs/ARCHITEKTURA.md` i w PR-ach na GitHubie.
+
 ## 2026-10-24 — Kafelki po zalogowaniu, konta stanowisk
 
 ### Dodane

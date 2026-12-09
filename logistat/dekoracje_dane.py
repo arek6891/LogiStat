@@ -1,6 +1,6 @@
 """Dekoracje (2026-10-28) — odczyt akcji z bazy dla Gantta, historii i ekranu
 akcji. Bez requestu; zapis i walidacja w `logistat/web/displays.py`."""
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.orm import selectinload
 
 from logistat.czas import iso_z, teraz_utc, utc_to_local
@@ -196,14 +196,15 @@ def ruch_dict(r):
 
 def ostatnie_ruchy(ids=None):
     """{stojak_id: najnowszy RuchStojaka} — jedno zapytanie (DISTINCT ON)."""
-    q = RuchStojaka.query.options(selectinload(RuchStojaka.kto))
+    # `distinct_on()` (SQLAlchemy 2.1) — `.distinct(kolumna)` jest przestarzale.
+    q = db.select(RuchStojaka).options(selectinload(RuchStojaka.kto))
     if ids is not None:
         if not ids:
             return {}
-        q = q.filter(RuchStojaka.stojak_id.in_(ids))
-    q = q.distinct(RuchStojaka.stojak_id)\
+        q = q.where(RuchStojaka.stojak_id.in_(ids))
+    q = q.ext(distinct_on(RuchStojaka.stojak_id))\
         .order_by(RuchStojaka.stojak_id, RuchStojaka.kiedy.desc(), RuchStojaka.id.desc())
-    return {r.stojak_id: r for r in q}
+    return {r.stojak_id: r for r in db.session.scalars(q)}
 
 
 def stock_stojakow():

@@ -12,6 +12,9 @@ Szczegóły i uzasadnienia każdej reguły: `CLAUDE.md` i `docs/ARCHITEKTURA.md`
 - [ ] `"user"` w SQL w cudzysłowie. JSON tylko w `db.Text` przez `get_…()` / `set_…()`.
 - [ ] Zmiana danych na żywej bazie = jednorazowa migracja w `init_db()` pod advisory
       lockiem, ze znacznikiem w `AppSetting`.
+- [ ] Nowy model w swoim pliku **i** na liście w `models/__init__.py` (inaczej `create_all()` go nie widzi).
+- [ ] Puste pole = `NULL`, nie 0 (Dekoracje, Sorting Data, Invoice specification); zapis
+      komórki dwóch osób naraz = `INSERT … ON CONFLICT DO UPDATE`.
 
 ## 2. Rozliczenie (pieniądze)
 - [ ] Linia przeliczana **z sumy**, nigdy przyrostowo (także import); klucz zawsze przez `klucz_linii()`.
@@ -35,6 +38,10 @@ Szczegóły i uzasadnienia każdej reguły: `CLAUDE.md` i `docs/ARCHITEKTURA.md`
 ## 5. Uprawnienia i współbieżność
 - [ ] Każda trasa ma `@leader_required` / `@admin_required`; `/api/general-stats*` admin.
 - [ ] Zapis ze stanowiska: karton `with_for_update()`; przydział sprawdza `wersja`.
+- [ ] Zapis ze stanowiska, który się liczy (przyjęcie zwrotu, dostawa kontenera): token
+      klienta → ponowienie zwraca 200 bez drugiego wiersza.
+- [ ] Konto `stanowisko` nigdy nie kasuje (obecności, dostaw, zwrotów); dostaje „chude”
+      dane osób (`dane_dla_stanowiska()`).
 - [ ] Błędy `/api/` jako JSON (`abort(400, '…')`), komunikat po polsku, mówi co poprawić.
 
 ## 5b. Trasy
@@ -45,6 +52,14 @@ Szczegóły i uzasadnienia każdej reguły: `CLAUDE.md` i `docs/ARCHITEKTURA.md`
 - [ ] Zmiana nazwy endpointu (blueprint) → wszystkie `url_for`, `login_view`,
       `BEZ_WYMOGU_ZMIANY_HASLA` w tym samym PR.
 - [ ] Moduly `logistat/` nie importuja `app.py` (test w podprocesie).
+- [ ] Nowa trasa ma dekorator dostępu (publiczne tylko logowanie — `test_dokumentacja.py`).
+
+## 5c. Bezpieczeństwo i zależności (2026-12-09)
+- [ ] Zależności przypięte `==`, także pośrednie; podbicie = edycja `requirements*.txt`,
+      przebudowa testrunnera (`Dockerfile.testy`), pełne testy.
+- [ ] Żadnych zasobów z zewnątrz (CDN, Google Fonts) — plik do `static/vendor/`; CSP `'self'`.
+- [ ] Formuła w Excelu tylko przez `formula(ws, …)`; nazwa pliku do pobrania tylko z parsowanych wartości.
+- [ ] Nowy plik zapisywany w katalogu wdrożenia → `.dockerignore`.
 
 ## 6. Frontend
 - [ ] Dane z bazy do `innerHTML` przez `escapeHtml()`.
@@ -66,7 +81,9 @@ Szczegóły i uzasadnienia każdej reguły: `CLAUDE.md` i `docs/ARCHITEKTURA.md`
 ## 8. Testy i dokumentacja
 - [ ] Test na każdą nową regułę i na każdy naprawiony błąd (najpierw czerwony).
 - [ ] Ten sam commit: reguła w `CLAUDE.md`, sekcja w `docs/ARCHITEKTURA.md`,
-      `docs/CHANGELOG.md`, `docs/API.md` przy zmianie API; licznik testów w `CLAUDE.md`.
+      `docs/CHANGELOG.md`; licznik testów w `CLAUDE.md`.
+- [ ] Zmiana tras / tabel / kolumn → `python scripts/generuj_dokumentacje.py`
+      (`docs/API.md`, `docs/DATABASE_SPEC.md` są generowane — opis poprawia się w docstringu).
 
 ## 9. Po wdrożeniu
 - [ ] `docker exec -w /app logistat-test python scripts/sprawdz_spojnosc.py` → „Spójność: OK.”
