@@ -394,7 +394,7 @@ function renderDaily(daily) {
         <td style="color:var(--text-secondary);font-size:0.85rem;">${escapeHtml(d.note || '-')}</td>
         <td style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(d.entered_by || '-')}</td>
         <td style="font-size:0.8rem;color:var(--text-muted);">${d.modified_by ? escapeHtml(d.modified_by) + '<br>' + escapeHtml(d.modified_at || '') : '-'}</td>
-        <td><button class="btn btn-sm btn-ghost" onclick="updateStat(${d.stat_id}, this)">💾</button></td>
+        <td><button class="btn btn-sm btn-ghost" data-on-click="updateStat" data-args="[${d.stat_id}]" data-z-el>💾</button></td>
     </tr>`;
     }).join('');
 }

@@ -20,7 +20,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const PRZYJECIE = {{ {'etykiety': etykiety, 'listy': listy, 'liczniki': liczniki, 'brak_pos': brak_pos, 'max_licznik': max_licznik, 'obsada': obsada, 'brak_obsady': brak_obsady}|tojson }};
 </script>
 <script src="{{ static_v('js/przyjecie_zwrotu.js') }}"></script>

@@ -30,7 +30,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const STOCK = {{ {'stojaki': stojaki, 'akcje': akcje, 'strefy': strefy, 'pos': pos}|tojson }};
 </script>
 <script src="{{ static_v('js/displays_stock.js') }}"></script>

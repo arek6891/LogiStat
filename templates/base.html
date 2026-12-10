@@ -200,7 +200,7 @@
                     </div>
                     {# Tryb ciemny — wybor per przegladarka (static/js/motyw.js) #}
                     <button type="button" id="przelacznikMotywu" class="btn btn-ghost btn-sm przelacznik-motywu"
-                        onclick="przelaczMotyw()" title="Tryb ciemny" aria-label="Tryb ciemny">🌙</button>
+                        data-on-click="przelaczMotyw" title="Tryb ciemny" aria-label="Tryb ciemny">🌙</button>
                 </div>
                 {% if current_user.role != 'stanowisko' %}
                 {# Konto stanowiska jest wspolne — haslo zmienia admin w Uzytkownikach. #}
@@ -229,7 +229,7 @@
        bez tego komunikat czekal w sesji do wylogowania. Logowanie, kafelki i
        profil pokazuja je same. #}
     {% if current_user.is_authenticated and not bez_menu and not wlasne_komunikaty %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         const KOMUNIKATY_FLASH = {{ get_flashed_messages(with_categories=true)|tojson }};
     </script>
     {% endif %}

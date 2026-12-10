@@ -229,8 +229,8 @@ const autoZapis = (() => {
             const pierwszy = lista.find(x => x.akcja) || lista[0];
             const ile = lista.length > 1 ? ` (+${lista.length - 1})` : '';
             const przycisk = pierwszy.akcja
-                ? `<button type="button" class="btn btn-danger" onclick="autoZapis.akcja()">${escapeHtml(pierwszy.akcja.etykieta)}</button>`
-                : `<button type="button" class="btn btn-danger" onclick="autoZapis.ponow()">Ponów</button>`;
+                ? `<button type="button" class="btn btn-danger" data-on-click="autoZapis.akcja">${escapeHtml(pierwszy.akcja.etykieta)}</button>`
+                : `<button type="button" class="btn btn-danger" data-on-click="autoZapis.ponow">Ponów</button>`;
             el.innerHTML = `<span>⚠ Nie zapisano: ${escapeHtml(pierwszy.komunikat)}${ile}</span>${przycisk}`;
         } else if (zajety()) {
             el.classList.add('zapisywanie');
@@ -254,6 +254,50 @@ const autoZapis = (() => {
 
     return { zaplanuj, poWpisaniu, doKonca, przedOpuszczeniem, wyczysc, ponow, akcja, zajety, bledy };
 })();
+// Przyciski komunikatu autozapisu wolaja `autoZapis.ponow` przez data-on-click,
+// a const nie trafia do window.
+window.autoZapis = autoZapis;
+
+// ── Zdarzenia z atrybutow data-on-* (2026-12-10) ──
+// CSP nie pozwala juz na skrypty w HTML (script-src bez 'unsafe-inline'), wiec
+// zamiast onclick="f(1, 'x')" piszemy:
+//   data-on-click="f" data-args='[1, "x"]'   (Jinja: data-args='{{ [a, b]|tojson }}')
+// Opcjonalnie data-z-el (dopisz element jako kolejny argument) i data-z-event
+// (dopisz zdarzenie, po elemencie). data-on-enter = keydown tylko dla Entera.
+// Nazwa to funkcja globalna (function f() w skrypcie strony) albo `obiekt.metoda`
+// z window. Obsluga idzie w gore drzewa jak onclick (rodzic tez dostaje
+// zdarzenie), a <a href="#"> nie skacze na gore strony.
+const ZDARZENIA_DATA_ON = ['click', 'change', 'input', 'keydown', 'dragover', 'dragleave', 'drop'];
+
+function wywolajDataOn(el, atrybut, e) {
+    const nazwa = el.getAttribute(atrybut);
+    const sciezka = nazwa.split('.');
+    let wlasciciel = window;
+    for (const czesc of sciezka.slice(0, -1)) wlasciciel = wlasciciel == null ? null : wlasciciel[czesc];
+    const fn = wlasciciel == null ? null : wlasciciel[sciezka.at(-1)];
+    if (typeof fn !== 'function') {
+        console.error(`${atrybut}: brak funkcji ${nazwa}`);
+        return;
+    }
+    const args = el.dataset.args ? JSON.parse(el.dataset.args) : [];
+    if (el.hasAttribute('data-z-el')) args.push(el);
+    if (el.hasAttribute('data-z-event')) args.push(e);
+    fn.apply(wlasciciel, args);
+}
+
+for (const typ of ZDARZENIA_DATA_ON) {
+    document.addEventListener(typ, e => {
+        if (!(e.target instanceof Element)) return;
+        const atrybuty = [`data-on-${typ}`];
+        if (typ === 'keydown' && e.key === 'Enter') atrybuty.push('data-on-enter');
+        for (const atrybut of atrybuty) {
+            for (let el = e.target.closest(`[${atrybut}]`); el; el = el.parentElement && el.parentElement.closest(`[${atrybut}]`)) {
+                if (typ === 'click' && el.matches('a[href="#"]')) e.preventDefault();
+                wywolajDataOn(el, atrybut, e);
+            }
+        }
+    });
+}
 
 // ── Modale: klik w tlo nie gubi wpisanych danych ──
 // Okna (Dodaj uzytkownika, czynnosc, paczke, zdarzenie…) zamykaly sie

@@ -19,7 +19,7 @@
         </p>
     </div>
     <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" onclick="openAddPackage()">➕ Dodaj paczkę</button>
+        <button type="button" class="btn btn-primary" data-on-click="openAddPackage">➕ Dodaj paczkę</button>
         <form method="GET" id="filtryPaczek" style="display:flex;flex-direction:column;gap:.5rem;align-items:flex-end;">
             <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
                 <select name="date_typ" id="fpDateTyp" class="form-control" style="width:150px;" title="Które pole daty filtrujemy">
@@ -111,8 +111,8 @@
         </label>
 
         <div style="display:flex;gap:.75rem;justify-content:flex-end;margin-top:1rem;">
-            <button class="btn btn-secondary" onclick="closeAddPackage()">Anuluj</button>
-            <button class="btn btn-primary" id="apSubmitBtn" onclick="submitAddPackage()">Dodaj paczkę</button>
+            <button class="btn btn-secondary" data-on-click="closeAddPackage">Anuluj</button>
+            <button class="btn btn-primary" id="apSubmitBtn" data-on-click="submitAddPackage">Dodaj paczkę</button>
         </div>
     </div>
 </div>
@@ -142,8 +142,8 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;gap:.5rem;">
             <span style="color:var(--text-muted);font-size:.85rem;">Suma: <strong id="qtySuma">0</strong> szt.</span>
             <div style="display:flex;gap:.5rem;">
-                <button class="btn btn-secondary" onclick="zamknijQty()">Anuluj</button>
-                <button class="btn btn-primary" onclick="zapiszQty()">💾 Zapisz</button>
+                <button class="btn btn-secondary" data-on-click="zamknijQty">Anuluj</button>
+                <button class="btn btn-primary" data-on-click="zapiszQty">💾 Zapisz</button>
             </div>
         </div>
         <div id="qtyBlad" style="display:none;margin-top:.75rem;color:var(--danger);font-size:.85rem;"></div>
@@ -167,8 +167,8 @@
         </div>
         <div id="tabTabela"></div>
         <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.25rem;">
-            <button class="btn btn-ghost" onclick="zamknijTabele()">Anuluj</button>
-            <button class="btn btn-primary" id="tabZapisz" onclick="zapiszTabele()">💾 Zapisz</button>
+            <button class="btn btn-ghost" data-on-click="zamknijTabele">Anuluj</button>
+            <button class="btn btn-primary" id="tabZapisz" data-on-click="zapiszTabele">💾 Zapisz</button>
         </div>
         <div id="tabBlad" style="display:none;margin-top:.75rem;color:var(--danger);font-size:.85rem;"></div>
     </div>
@@ -199,7 +199,7 @@
             <tr>
                 <td style="font-family:monospace; color:var(--accent);">
                     <a href="#" class="paczka-ilosci" style="color:var(--info);text-decoration:underline dotted;"
-                       onclick="otworzQty(this.closest('tr').querySelector('[data-cats]')); return false;"
+                       data-on-click="otworzQtyWiersza" data-z-el
                        title="Pokaż ilości wpisane przez pracownika">{{ item.barcode }}</a>
                     {% for blad in bledy_map.get(item.id, []) if not blad.startswith('❗') %}
                     <div style="margin-top:3px;font-family:inherit;font-size:.7rem;background:rgb(var(--danger-rgb) / .15);
@@ -217,7 +217,7 @@
                     <div class="roznica-paczki">❗ {{ item.powody_roznicy() | join('; ') }}
                         <button class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:.7rem;"
                             data-id="{{ item.id }}" data-barcode="{{ item.barcode }}"
-                            onclick="potwierdzRoznice(this)"
+                            data-on-click="potwierdzRoznice" data-z-el
                             title="Sprawdzone (rozmowa z pracownikiem albo przeliczony karton) — zdejmij wykrzyknik">✔ Potwierdź</button>
                     </div>
                     {% endif %}
@@ -231,7 +231,7 @@
                 <td style="font-family:monospace;font-size:.85rem;">{{ item.uebergabe_nr or '—' }}</td>
                 <td style="text-align:center;">
                     <input type="checkbox" class="dr-checkbox" {% if item.double_rate %}checked{% endif %}
-                        onchange="toggleCartonDoubleRate({{ item.id }}, this)"
+                        data-on-change="toggleCartonDoubleRate" data-args='[{{ item.id }}]' data-z-el
                         title="Licz tę paczkę jako double rate" style="width:18px;height:18px;cursor:pointer;">
                 </td>
                 <td>
@@ -241,7 +241,7 @@
                     <span style="color:var(--text-muted);">—</span>
                     {% endif %}
                     <button class="btn btn-ghost btn-sm" style="margin-left:.5rem;padding:2px 6px;font-size:.75rem;"
-                        onclick='openReassign({{ item.id }}, {{ item.barcode|tojson }}, {{ item.processed_by or "null" }})'
+                        data-on-click="openReassign" data-args='[{{ item.id }}, {{ item.barcode|tojson }}, {{ item.processed_by or "null" }}]'
                         title="Przepisz pracownika">✎</button>
                     {% if item.udzialy %}
                     {# Paczka kilku osob (przekazana / zespol): kto, kiedy, ile wpisal #}
@@ -260,7 +260,7 @@
                         <button class="btn btn-ghost btn-sm" style="margin-top:.3rem;padding:2px 6px;font-size:.72rem;"
                             data-id="{{ item.id }}" data-barcode="{{ item.barcode }}"
                             data-otwarci="{{ otwarci | map(attribute='user') | map(attribute='display_name') | join(', ') }}"
-                            onclick="zamknijZespol(this)"
+                            data-on-click="zamknijZespol" data-z-el
                             title="Ktoś nie wbił końca — zamknij paczkę; otwarte osoby skończą teraz, bez ilości">🔒 Zamknij paczkę</button>
                         {% endif %}
                     </div>
@@ -275,7 +275,7 @@
                        nikt inny nie moze jej ani zaczac, ani skonczyc. #}
                     <button class="btn btn-ghost btn-sm" style="margin-top:.35rem;padding:2px 6px;font-size:.72rem;color:var(--warning);"
                         data-id="{{ item.id }}" data-barcode="{{ item.barcode }}"
-                        onclick="odblokujPaczke(this)"
+                        data-on-click="odblokujPaczke" data-z-el
                         title="Skasuj start — paczka wróci do stanu „nierozpoczęta" i każdy będzie mógł ją zeskanować">🔓 Odblokuj</button>
                     {% endif %}
                     {% else %}—{% endif %}
@@ -314,7 +314,7 @@
                             data-kategorie="{{ item.kategorie or '' }}"
                             data-double="{{ '1' if item.double_rate else '0' }}"
                             data-scanned="{{ '1' if (item.scan_start_at or item.scan_end_at) else '0' }}"
-                            onclick="openEditPackage(this)" title="Edytuj paczkę">✎ Edytuj</button>
+                            data-on-click="openEditPackage" data-z-el title="Edytuj paczkę">✎ Edytuj</button>
                     </div>
                     {% endif %}
                     <div style="margin-top:.35rem;">
@@ -332,7 +332,7 @@
                             data-koniec="{{ item.scan_end_at | localdt('%d.%m.%Y %H:%M') if item.scan_end_at else '' }}"
                             data-edytor="{{ item.edytor_ilosci() }}"
                             data-tabela='{{ item.tabela_do_edycji() | tojson }}'
-                            onclick="otworzQty(this)" title="Pokaż / popraw ilości">✎ Ilości</button>
+                            data-on-click="otworzQty" data-z-el title="Pokaż / popraw ilości">✎ Ilości</button>
                     </div>
                     {% if item.modified_at %}<div style="font-size:.7rem;color:var(--text-muted);" title="Ostatnia edycja">✏ {{ item.modified_by_user.username if item.modified_by_user else '' }} · {{ item.modified_at | localdt('%d.%m %H:%M') }}</div>{% endif %}
                 </td>
@@ -374,8 +374,8 @@
             {% endfor %}
         </select>
         <div style="display:flex;gap:.75rem;justify-content:flex-end;">
-            <button class="btn btn-secondary" onclick="closeReassign()">Anuluj</button>
-            <button class="btn btn-primary" onclick="confirmReassign()">Zapisz</button>
+            <button class="btn btn-secondary" data-on-click="closeReassign">Anuluj</button>
+            <button class="btn btn-primary" data-on-click="confirmReassign">Zapisz</button>
         </div>
     </div>
 </div>
@@ -383,7 +383,7 @@
 
 {% block scripts %}
 <script src="{{ static_v('js/tabela_ilosci.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce() }}">
     const DZIS = {{ dzis|tojson }};
 </script>
 <script src="{{ static_v('js/paczki.js') }}"></script>

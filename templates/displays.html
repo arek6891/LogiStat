@@ -46,7 +46,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const GANTT = {{ {'akcje': akcje, 'dzis': dzis.isoformat()}|tojson }};
 </script>
 <script src="{{ static_v('js/etapy_akcji.js') }}"></script>

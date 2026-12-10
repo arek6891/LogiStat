@@ -4,6 +4,7 @@ import hmac
 import logging
 import mimetypes
 import os
+import secrets
 from datetime import timedelta
 
 from flask import Flask, jsonify, redirect, request, session, url_for
@@ -95,17 +96,17 @@ def _obsluga_bledow(app):
 
 
 # Naglowki bezpieczenstwa (audyt 2026-12-09) — ustawiane przez aplikacje, bo proxy IT
-# (10.15.12.67) nie jest nasze i nie wiemy, co dokleja. CSP: tylko wlasne zrodla;
-# 'unsafe-inline' dla skryptow zostaje, bo szablony maja bloki danych
-# `const X = {{ x|tojson }}` i handlery onclick — i tak blokuje obce skrypty, ramki,
-# wysylke formularzy i fetch na zewnatrz. Nowy zasob z zewnatrz = wpis tutaj
-# (lepiej: plik w static/vendor/, jak Chart.js i fonty).
+# (10.15.12.67) nie jest nasze i nie wiemy, co dokleja. CSP: tylko wlasne zrodla.
+# Skrypty (2026-12-10): bez 'unsafe-inline' — wstrzykniety <script> czy onclick= sie
+# nie wykona. Bloki danych `const X = {{ x|tojson }}` niosa nonce z csp_nonce()
+# (losowy na kazde zadanie), zdarzenia ida przez data-on-* (static/js/base.js).
+# Style zostaja z 'unsafe-inline' (setki style="..." w szablonach; styl nie wykonuje
+# kodu). Nowy zasob z zewnatrz = plik w static/vendor/, jak Chart.js i fonty.
+CSP = ("default-src 'self'; script-src 'self'{nonce}; "
+       "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+       "connect-src 'self'; object-src 'none'; base-uri 'self'; "
+       "form-action 'self'; frame-ancestors 'self'")
 NAGLOWKI_BEZPIECZENSTWA = {
-    'Content-Security-Policy': (
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
-        "connect-src 'self'; object-src 'none'; base-uri 'self'; "
-        "form-action 'self'; frame-ancestors 'self'"),
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'same-origin',
@@ -128,6 +129,16 @@ KOMUNIKAT_OBCA_STRONA = ('Żądanie z innej strony zostało odrzucone. '
 mimetypes.add_type('font/woff2', '.woff2')
 
 
+_KLUCZ_NONCE = 'logistat.csp_nonce'
+
+
+def csp_nonce():
+    """Nonce dla <script nonce="{{ csp_nonce() }}"> z blokiem danych — jeden na zadanie."""
+    # W request.environ, nie w g: g zyje w kontekscie aplikacji, ktory testy (i kazdy,
+    # kto go trzyma) dziela miedzy zadaniami — nonce by sie powtarzal.
+    return request.environ.setdefault(_KLUCZ_NONCE, secrets.token_urlsafe(16))
+
+
 def _ochrona(app):
     @app.before_request
     def _odrzuc_obca_strone():
@@ -141,8 +152,13 @@ def _ochrona(app):
             zrodlo, request.headers.get('Origin'))
         raise Forbidden(KOMUNIKAT_OBCA_STRONA)
 
+    app.jinja_env.globals['csp_nonce'] = csp_nonce
+
     @app.after_request
     def _naglowki(odpowiedz):
+        nonce = request.environ.get(_KLUCZ_NONCE)
+        odpowiedz.headers.setdefault(
+            'Content-Security-Policy', CSP.format(nonce=f" 'nonce-{nonce}'" if nonce else ''))
         for nazwa, wartosc in NAGLOWKI_BEZPIECZENSTWA.items():
             odpowiedz.headers.setdefault(nazwa, wartosc)
         return odpowiedz

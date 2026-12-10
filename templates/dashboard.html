@@ -19,18 +19,18 @@
         <h1>📊 Dashboard dzienny</h1>
         <p style="color:var(--text-muted);">Aktualizacja co 30 s · ostatnia: <span id="asOf">—</span></p>
     </div>
-    <button class="btn btn-ghost btn-sm" onclick="load()">↻ Odśwież</button>
+    <button class="btn btn-ghost btn-sm" data-on-click="load">↻ Odśwież</button>
 </div>
 
 <!-- Zakładki -->
 <div style="display:flex;gap:4px;background:var(--bg-secondary);border-radius:var(--radius-sm);
             padding:4px;margin-bottom:1.5rem;display:inline-flex;flex-wrap:wrap;">
-    <button class="shift-tab active" id="tab-dzis" onclick="switchTab('dzis')">Dziś</button>
-    <button class="shift-tab" id="tab-dzien" onclick="switchTab('dzien')">Wybrany dzień</button>
-    <button class="shift-tab" id="tab-summary" onclick="switchTab('summary')">Podsumowanie</button>
-    <button class="shift-tab" id="tab-dni" onclick="switchTab('dni')">Per Loading date</button>
-    <button class="shift-tab" id="tab-workers" onclick="switchTab('workers')">Per pracownik</button>
-    <button class="shift-tab" id="tab-shifts" onclick="switchTab('shifts')">Per zmiana</button>
+    <button class="shift-tab active" id="tab-dzis" data-on-click="switchTab" data-args='["dzis"]'>Dziś</button>
+    <button class="shift-tab" id="tab-dzien" data-on-click="switchTab" data-args='["dzien"]'>Wybrany dzień</button>
+    <button class="shift-tab" id="tab-summary" data-on-click="switchTab" data-args='["summary"]'>Podsumowanie</button>
+    <button class="shift-tab" id="tab-dni" data-on-click="switchTab" data-args='["dni"]'>Per Loading date</button>
+    <button class="shift-tab" id="tab-workers" data-on-click="switchTab" data-args='["workers"]'>Per pracownik</button>
+    <button class="shift-tab" id="tab-shifts" data-on-click="switchTab" data-args='["shifts"]'>Per zmiana</button>
 </div>
 
 <!-- ═══ ZAKŁADKA: DZIŚ ═══ -->
@@ -72,8 +72,8 @@
 <div id="pane-dzien" style="display:none;">
     <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <label style="color:var(--text-muted);font-size:.9rem;" for="planDate">Loading date:</label>
-        <input type="date" id="planDate" class="form-control" style="width:170px;" onchange="loadPlanDnia()">
-        <button class="btn btn-ghost btn-sm" onclick="loadPlanDnia()">↻ Odśwież</button>
+        <input type="date" id="planDate" class="form-control" style="width:170px;" data-on-change="loadPlanDnia">
+        <button class="btn btn-ghost btn-sm" data-on-click="loadPlanDnia">↻ Odśwież</button>
     </div>
     <div id="planDzien"></div>
 </div>
@@ -82,10 +82,10 @@
 <div id="pane-summary" style="display:none;">
     <div class="zakres-dat">
         <label for="zalOd">Loading date od</label>
-        <input type="date" id="zalOd" class="form-control" onchange="loadZalegle()">
+        <input type="date" id="zalOd" class="form-control" data-on-change="loadZalegle">
         <label for="zalDo">do</label>
-        <input type="date" id="zalDo" class="form-control" onchange="loadZalegle()">
-        <button class="btn btn-ghost btn-sm" onclick="wyczyscZakresZaleglych()" title="Wszystkie dni">✖ Wszystkie dni</button>
+        <input type="date" id="zalDo" class="form-control" data-on-change="loadZalegle">
+        <button class="btn btn-ghost btn-sm" data-on-click="wyczyscZakresZaleglych" title="Wszystkie dni">✖ Wszystkie dni</button>
     </div>
     <p style="color:var(--text-muted);font-size:.88rem;margin-top:0;" id="zalegleOpis">
         Wszystkie niezrobione paczki (bez zakończenia), z plików z każdego dnia.
@@ -112,10 +112,10 @@
 <div id="pane-dni" style="display:none;">
     <div class="zakres-dat">
         <label for="dniOd">Loading date od</label>
-        <input type="date" id="dniOd" class="form-control" onchange="loadDni()">
+        <input type="date" id="dniOd" class="form-control" data-on-change="loadDni">
         <label for="dniDo">do</label>
-        <input type="date" id="dniDo" class="form-control" onchange="loadDni()">
-        <button class="btn btn-ghost btn-sm" onclick="loadDni()">↻ Odśwież</button>
+        <input type="date" id="dniDo" class="form-control" data-on-change="loadDni">
+        <button class="btn btn-ghost btn-sm" data-on-click="loadDni">↻ Odśwież</button>
     </div>
     <p style="color:var(--text-muted);font-size:.88rem;margin-top:0;">
         Każda Loading date z zakresu: ile wrzucono, ile zrobiono (niezależnie od dnia zakończenia), ile zostało.
@@ -136,8 +136,8 @@
 <div id="pane-shifts" style="display:none;">
     <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <label style="color:var(--text-muted);font-size:.9rem;">Dzień:</label>
-        <input type="date" id="shiftDate" class="form-control" style="width:170px;" onchange="loadShifts()">
-        <button class="btn btn-ghost btn-sm" onclick="loadShifts()">↻ Odśwież</button>
+        <input type="date" id="shiftDate" class="form-control" style="width:170px;" data-on-change="loadShifts">
+        <button class="btn btn-ghost btn-sm" data-on-click="loadShifts">↻ Odśwież</button>
     </div>
     <div id="shiftsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;">
         <div style="padding:3rem;text-align:center;color:var(--text-muted);grid-column:1/-1;">Ładowanie…</div>

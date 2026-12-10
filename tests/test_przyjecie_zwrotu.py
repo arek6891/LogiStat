@@ -196,7 +196,7 @@ def test_ekran_dla_stanowiska_z_napisami_z_ustawien(stanowisko_client):
     assert ETYKIETY_DOMYSLNE['paketnummer'] in html
     for przycisk in ('ACC', 'SIX', 'NK', 'ITS', 'DPD', 'UPS', 'Other', 'VKM'):
         assert f'"{przycisk}"' in html
-    assert 'Paketnummer' not in html.split('<script>')[1], 'pracownik nie widzi naglowkow raportu'
+    assert 'Paketnummer' not in html.split('<script nonce=')[1], 'pracownik nie widzi naglowkow raportu'
 
 
 def test_napisy_ustawia_admin(admin_client):

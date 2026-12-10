@@ -93,10 +93,14 @@ async function podgladZmiany() {
                 <li><strong>${num(d.paczek)}</strong> paczek (${num(d.sztuk)} szt., w tym ${num(d.zrobionych)} zrobionych)${d.juz_z_ta_data ? ` · ${num(d.juz_z_ta_data)} już ma tę datę` : ''}</li>
                 <li>Statystyki ogólne: ${num(d.linii_przenoszonych)} linii przechodzi w całości${d.linii_dzielonych ? `, ${num(d.linii_dzielonych)} linii traci część paczek` : ''}${d.linii_docelowych_istniejacych ? `, ${num(d.linii_docelowych_istniejacych)} łączy się z istniejącymi liniami z ${fmtData(w.nowa)}` : ''}</li>
             </ul>
-            ${d.paczek ? `<button class="btn btn-primary" onclick="potwierdzZmiane()">Zmień datę ${num(d.paczek)} paczek</button>` : '<em>Nic do zmiany.</em>'}
-            <button class="btn btn-ghost" onclick="document.getElementById('skutki').style.display='none'">Anuluj</button>
+            ${d.paczek ? `<button class="btn btn-primary" data-on-click="potwierdzZmiane">Zmień datę ${num(d.paczek)} paczek</button>` : '<em>Nic do zmiany.</em>'}
+            <button class="btn btn-ghost" data-on-click="ukryjSkutki">Anuluj</button>
         </div>`;
     box.style.display = '';
+}
+
+function ukryjSkutki() {
+    document.getElementById('skutki').style.display = 'none';
 }
 
 async function potwierdzZmiane() {

@@ -23,12 +23,12 @@
     <div class="form-group" style="margin-bottom:0;">
         <label>Zmiana</label>
         <div class="shift-tabs" style="margin-bottom:0;">
-            <button class="shift-tab active" data-shift="1" onclick="switchShift(1)">Zmiana 1</button>
-            <button class="shift-tab" data-shift="2" onclick="switchShift(2)">Zmiana 2</button>
+            <button class="shift-tab active" data-shift="1" data-on-click="switchShift" data-args='[1]'>Zmiana 1</button>
+            <button class="shift-tab" data-shift="2" data-on-click="switchShift" data-args='[2]'>Zmiana 2</button>
         </div>
     </div>
     <div style="margin-left:auto;display:flex;gap:10px;align-self:flex-end;align-items:center;">
-        <button class="btn btn-ghost" onclick="loadSuggestions()">🤖 Sugestie AI</button>
+        <button class="btn btn-ghost" data-on-click="loadSuggestions">🤖 Sugestie AI</button>
         <span class="autozapis-status" id="autoZapisStatus"></span>
     </div>
 </div>
@@ -81,7 +81,7 @@
             Szkolenie zaznacza lider w <a href="{{ url_for('admin.admin_users') }}" style="color:var(--accent);">Użytkownicy</a> → Edytuj → „Przeszkolony w czynnościach”.
         </p>
         <div class="modal-actions">
-            <button class="btn btn-primary" id="brakSzkoleniaOk" onclick="zamknijBrakSzkolenia()">OK</button>
+            <button class="btn btn-primary" id="brakSzkoleniaOk" data-on-click="zamknijBrakSzkolenia">OK</button>
         </div>
     </div>
 </div>

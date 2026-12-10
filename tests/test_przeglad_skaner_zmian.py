@@ -90,7 +90,7 @@ def test_stanowisko_nie_usuwa_obecnosci(client):
     assert client.delete(f'/api/scan/{dzis}').status_code == 403
     assert db.session.get(ShiftAttendance, dzis) is not None
     strona = client.get('/scanner/1').get_data(as_text=True)
-    assert 'removeAttendance(' not in strona.split('<script')[0]
+    assert 'data-on-click="removeAttendance"' not in strona
     assert 'const MOZE_USUWAC = false' in strona
 
 
@@ -98,7 +98,7 @@ def test_lider_widzi_przycisk_usuwania(leader_client):
     make_user('operator', barcode_id='EMP7')
     _obecnosc(leader_client, 'EMP7')
     strona = leader_client.get('/scanner/1').get_data(as_text=True)
-    assert 'removeAttendance(' in strona
+    assert 'data-on-click="removeAttendance"' in strona
     assert 'const MOZE_USUWAC = true' in strona
 
 

@@ -51,7 +51,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const PRZYDZIAL = {{ {'date': dzien.isoformat(), 'shift': zmiana}|tojson }};
 </script>
 <script src="{{ static_v('js/przydzial_zwrotow.js') }}"></script>

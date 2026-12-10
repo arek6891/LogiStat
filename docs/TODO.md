@@ -62,9 +62,7 @@
 
 ## 🟡 Planowane usprawnienia
 
-- [ ] **Klasa `btn-secondary` nie istnieje w CSS** — przyciski renderują się jak linki na
-      `paczki`, `stats`, `import_csv`, `admin_cost_mapping` (Statystyki ogólne poprawione
-      2026-10-13 na `btn-ghost`). Zdefiniować klasę albo podmienić na `btn-ghost`.
+- [x] **Klasa `btn-secondary`** — zdefiniowana przy motywie 2026-10-16 (wygląd jak `btn-ghost`).
 - [ ] **Estymacja pozostałych czynności** — działa sama, gdy liderzy zaczną wpisywać ilości
       (Wpis ilości) dla czynności innych niż Post Processing.
 - [ ] **Masowe zaznaczanie szkoleń dla czynności** — nowa czynność startuje bez
@@ -76,19 +74,19 @@
   - Ten sam zestaw na Postgresie: `LOGISTAT_TEST_DATABASE_URL=... pytest`
   - Zestaw przechodzi pod `TZ=UTC`, `Europe/Warsaw` i `America/New_York`
 
-- [ ] **CSRF na formularzach** — `SameSite=Lax` zamyka najgorszy przypadek
-      (multipartowy `/api/import-csv`), ale `/login` i `/profile` to nadal
-      zwykłe formularze bez tokenu. Do rozważenia Flask-WTF, jeśli aplikacja
-      zostanie na stałe wystawiona publicznie.
+- [x] **CSRF na formularzach** — 2026-12-09: zapis (POST/PUT/PATCH/DELETE) z
+      `Sec-Fetch-Site` innym niż `same-origin`/`none` → 403 (`_ochrona()` w
+      `logistat/aplikacja.py`), bez tokenów w formularzach.
+- [x] **CSP bez skryptów w HTML** — 2026-12-10: `script-src` bez `'unsafe-inline'`;
+      bloki danych z nonce, zdarzenia przez `data-on-*` (`static/js/base.js`).
+      Style dalej z `'unsafe-inline'` (setki `style="…"`).
 
 - [x] **`docs/postgres_schema.sql`** — **usunięty 2026-09-01**. Był nieaktualny i mylący
       (JSONB psuje `json.loads`, `NOW()` psuje naive UTC), a po usunięciu kolumny
       `general_stat.double_rate` rozjechał się jeszcze bardziej. Schemat bierze się
       wyłącznie z `db.create_all()` — ORM jest jedynym źródłem prawdy.
 
-- [ ] **Rozbicie `app.py`** (~5000 linii) — modele / API / widoki do osobnych
-      modułów. Teraz jest to bezpieczniejsze niż wcześniej, bo testy pokrywają
-      ścieżki rozliczeniowe i uprawnienia.
+- [x] **Rozbicie `app.py`** — zakończone 2026-10-19 (pakiet `logistat/`, blueprinty).
 
 - [ ] **Touch/tablet support** — drag & drop na tablecie wymaga touch events
   - Rozwiązanie: dodać `touchstart`, `touchmove`, `touchend` listenery

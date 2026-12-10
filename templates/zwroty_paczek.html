@@ -2,7 +2,7 @@
 {% block title %}Zwroty Paczek — {{ NAZWA_APLIKACJI }}{% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const LISTY_ZWROTOW = {{ listy|tojson }};
 </script>
 <script src="{{ static_v('js/zwroty_paczek.js') }}"></script>

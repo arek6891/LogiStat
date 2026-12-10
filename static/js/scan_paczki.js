@@ -182,16 +182,17 @@ async function otworzPanelIlosci(prefix) {
     if (pierwsze) pierwsze.focus();
 }
 
-function handleKey(event, currentId, nextId, submitFn) {
-    if (event.key !== 'Enter') return;
-    const val = document.getElementById(currentId).value.trim();
-    if (!val) return;
+// Enter w polu paczki (data-on-enter w makrze kroki()) — akcja zalezy od zakladki.
+const AKCJE_PACZKI = {
+    start: () => submitStart(),
+    end: () => otworzPanelIlosci('end'),
+    dok: () => otworzPanelIlosci('dok'),
+    zespol: () => submitDolacz(),
+};
 
-    if (nextId) {
-        potwierdzPracownika(currentId.split('-')[0]);
-    } else if (submitFn) {
-        submitFn();
-    }
+function enterPaczki(prefix) {
+    if (!document.getElementById(prefix + '-pkg').value.trim()) return;
+    AKCJE_PACZKI[prefix]();
 }
 
 // Krok 1: kod pracownika sprawdzamy od razu. Wczesniej zly kod wychodzil
