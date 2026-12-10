@@ -16,15 +16,15 @@
 <div class="card" style="max-width:700px;">
     <div id="dropZone"
         style="border:2px dashed var(--border);border-radius:12px;padding:3rem;text-align:center;cursor:pointer;transition:all .2s;"
-        ondragover="event.preventDefault();this.style.borderColor='var(--accent)';this.style.background='rgb(var(--accent-rgb) / .08)';"
-        ondragleave="this.style.borderColor='var(--border)';this.style.background='transparent';"
-        ondrop="handleDrop(event)">
+        data-on-dragover="plikNadStrefa" data-z-event
+        data-on-dragleave="plikPozaStrefa" data-z-el
+        data-on-drop="handleDrop" data-z-event>
         <div style="font-size:3rem;margin-bottom:1rem;">📄</div>
         <p style="font-size:1.1rem;font-weight:600;">Przeciągnij plik CSV lub Excel tutaj</p>
         <p style="color:var(--text-muted);margin:.5rem 0;">lub</p>
         <label class="btn btn-primary" style="cursor:pointer;">
             Wybierz plik
-            <input type="file" id="fileInput" accept=".csv,.xlsx" style="display:none;" onchange="handleFile(this.files[0])">
+            <input type="file" id="fileInput" accept=".csv,.xlsx" style="display:none;" data-on-change="wybranoPlik" data-z-el>
         </label>
         <p id="fileName" style="color:var(--text-muted);margin-top:1rem;font-size:.85rem;"></p>
     </div>
@@ -51,8 +51,8 @@
             <div id="dpOstrzezenie" style="display:none;color:var(--warning);font-size:.85rem;margin-top:.4rem;"></div>
         </div>
         <div class="modal-actions">
-            <button class="btn btn-ghost" onclick="anulujImport()">Anuluj</button>
-            <button class="btn btn-primary" id="dpImportuj" onclick="potwierdzImport()">Importuj</button>
+            <button class="btn btn-ghost" data-on-click="anulujImport">Anuluj</button>
+            <button class="btn btn-primary" id="dpImportuj" data-on-click="potwierdzImport">Importuj</button>
         </div>
     </div>
 </div>
@@ -92,7 +92,7 @@
             <label for="fOsoba">Kto wrzucił</label>
             <select id="fOsoba" class="form-control" style="min-width:180px;"><option value="">— wszyscy —</option></select>
         </div>
-        <button class="btn btn-secondary" onclick="szukajImportow()">🔍 Szukaj</button>
+        <button class="btn btn-secondary" data-on-click="szukajImportow">🔍 Szukaj</button>
     </div>
 
     <div class="table-container">
@@ -119,13 +119,13 @@
             <label for="nowaData">Nowa Loading date</label>
             <input type="date" id="nowaData" class="form-control" style="width:160px;">
         </div>
-        <button class="btn btn-primary" id="podgladBtn" onclick="podgladZmiany()" disabled>Pokaż skutki zmiany</button>
+        <button class="btn btn-primary" id="podgladBtn" data-on-click="podgladZmiany" disabled>Pokaż skutki zmiany</button>
         <span id="zaznaczenieInfo" style="color:var(--text-muted);font-size:.85rem;"></span>
     </div>
     <div id="skutki" style="display:none;margin-top:1rem;"></div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     const DZIS = {{ dzis|tojson }};
 </script>
 <script src="{{ static_v('js/import_csv-1.js') }}"></script>

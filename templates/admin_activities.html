@@ -10,7 +10,7 @@
 <div class="card">
     <div class="card-header">
         <h3>Czynności</h3>
-        <button class="btn btn-primary btn-sm" onclick="showAddModal()">+ Dodaj czynność</button>
+        <button class="btn btn-primary btn-sm" data-on-click="showAddModal">+ Dodaj czynność</button>
     </div>
 
     <div id="activityList">
@@ -23,10 +23,10 @@
                 {% endif %}
             </div>
             <div class="admin-actions">
-                <button class="btn btn-ghost btn-sm" onclick='editActivity({{ activity.id }}, {{ activity.name|tojson }})'>✏️
+                <button class="btn btn-ghost btn-sm" data-on-click="editActivity" data-args='[{{ activity.id }}, {{ activity.name|tojson }}]'>✏️
                     Edytuj</button>
                 <button class="btn btn-ghost btn-sm"
-                    onclick="toggleActivity({{ activity.id }}, {{ 'true' if activity.is_active else 'false' }})">
+                    data-on-click="toggleActivity" data-args='[{{ activity.id }}, {{ 'true' if activity.is_active else 'false' }}]'>
                     {% if activity.is_active %}🚫 Dezaktywuj{% else %}✅ Aktywuj{% endif %}
                 </button>
             </div>
@@ -45,8 +45,8 @@
         </div>
         <input type="hidden" id="activityId" value="">
         <div class="modal-actions">
-            <button class="btn btn-ghost" onclick="closeModal()">Anuluj</button>
-            <button class="btn btn-primary" onclick="saveActivity()">Zapisz</button>
+            <button class="btn btn-ghost" data-on-click="closeModal">Anuluj</button>
+            <button class="btn btn-primary" data-on-click="saveActivity">Zapisz</button>
         </div>
     </div>
 </div>

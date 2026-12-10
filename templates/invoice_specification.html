@@ -71,7 +71,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const INVOICE = {{ {'rok': dane.rok, 'miesiac': dane.miesiac, 'pokaz_ceny': pokaz_ceny, 'wiersze': dane.wiersze} | tojson }};
 </script>
 <script src="{{ static_v('js/invoice_specification.js') }}"></script>

@@ -9,7 +9,7 @@
     <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
         {# Bez osoby: jeden dzien, wszyscy. Z osoba: zakres od–do, kazdy jej dzien (2026-10-23). #}
         <input type="date" id="dateFilter" class="form-control" style="width:160px;" title="Dzień">
-        <select id="workerFilter" class="form-control" style="width:220px;" onchange="zmianaOsoby()">
+        <select id="workerFilter" class="form-control" style="width:220px;" data-on-change="zmianaOsoby">
             <option value="">— wszyscy pracownicy —</option>
             {% for o in osoby %}
             <option value="{{ o.id }}">{{ o.nazwa }}{% if not o.aktywna %} (nieaktywna){% endif %}</option>
@@ -22,10 +22,10 @@
         </span>
         <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;white-space:nowrap;"
                title="Czas pracy ponad {{ max_work }} min, brak przerwy lub przerwa krótsza niż {{ min_break }} min">
-            <input type="checkbox" id="errorFilter" style="width:16px;height:16px;cursor:pointer;" onchange="rerender()">
+            <input type="checkbox" id="errorFilter" style="width:16px;height:16px;cursor:pointer;" data-on-change="rerender">
             <span>⚠️ Tylko błędy</span>
         </label>
-        <button class="btn btn-primary" onclick="loadData()">Pokaż</button>
+        <button class="btn btn-primary" data-on-click="loadData">Pokaż</button>
     </div>
 </div>
 
@@ -87,15 +87,15 @@
             <input type="text" id="modalNote" class="form-control" placeholder="Powód korekty...">
         </div>
         <div style="display:flex;gap:.75rem;justify-content:flex-end;margin-top:1.5rem;">
-            <button class="btn btn-ghost" onclick="closeModal()">Anuluj</button>
-            <button class="btn btn-primary" onclick="saveEvent()">Zapisz</button>
+            <button class="btn btn-ghost" data-on-click="closeModal">Anuluj</button>
+            <button class="btn btn-primary" data-on-click="saveEvent">Zapisz</button>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     const BREAK_THRESHOLD = {{ break_threshold|tojson }};
     const MAX_WORK_MINUTES = {{ max_work|tojson }};
     const MIN_BREAK_MINUTES = {{ min_break|tojson }};

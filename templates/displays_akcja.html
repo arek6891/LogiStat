@@ -123,7 +123,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const AKCJA = {{ {'id': akcja.id, 'zakonczona': akcja.zakonczona, 'etapy': akcja.etapy, 'dostawy': dostawy}|tojson }};
 </script>
 <script src="{{ static_v('js/etapy_akcji.js') }}"></script>

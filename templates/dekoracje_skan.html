@@ -28,7 +28,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const SKAN = {{ {'strefy': strefy}|tojson }};
 </script>
 <script src="{{ static_v('js/dekoracje_skan.js') }}"></script>

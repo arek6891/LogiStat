@@ -1939,3 +1939,13 @@ a.gantt-nazwa:hover { color: var(--accent); text-decoration: underline; }
     border-radius: 50%; background: var(--bg-card-solid); border: 3px solid var(--accent); cursor: pointer; }
 /* Link z listy pracownikow (#osoba-<id>) podswietla wiersz w Dashboardzie zwrotow */
 .dashboard-zwrotow tr:target td { background: rgb(var(--accent-rgb) / .12); }
+
+/* Najechanie mysza bez onmouseover (CSP bez skryptow w HTML, 2026-12-10). */
+[data-karta-panelu]:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 32px rgb(var(--accent-rgb) / 0.3);
+}
+
+.wiersz-podswietlany:hover {
+    background: rgb(var(--accent-rgb) / 0.05);
+}

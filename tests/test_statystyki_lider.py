@@ -49,7 +49,7 @@ def test_lider_widzi_ilosci_bez_kosztow(leader_client):
     assert 'Cost (EUR)' not in html
     assert 'Total cost' not in html
     assert 'class="total-cost"' not in html and 'id="sumTotalCost"' not in html
-    assert 'cat-cost' not in html.split('<script>')[0]
+    assert 'cat-cost' not in html.split('<script nonce=')[0]
     assert str(STAWKA) not in html, 'stawki nie moga trafic do zrodla strony'
 
 
@@ -61,7 +61,7 @@ def test_lider_nie_edytuje(leader_client):
     assert 'class="cat-amount inline-input"' not in html
     assert 'readonly' in html
     assert 'autoZapisStatus"' not in html
-    assert 'onclick="przelaczNaSkany' not in html
+    assert 'data-on-click="przelaczNaSkany' not in html
 
 
 def test_admin_dalej_widzi_koszty_i_edytuje(admin_client):

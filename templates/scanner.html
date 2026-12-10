@@ -31,7 +31,7 @@
                 <div class="user-name">{{ a.user.display_name }}</div>
                 <div class="user-time">{{ a.scanned_at | localdt('%H:%M:%S') }}</div>
             </div>
-            {% if moze_usuwac %}<button class="remove-btn" onclick="removeAttendance({{ a.id }})" title="Usuń">✕</button>{% endif %}
+            {% if moze_usuwac %}<button class="remove-btn" data-on-click="removeAttendance" data-args='[{{ a.id }}]' title="Usuń">✕</button>{% endif %}
         </div>
         {% endfor %}
     </div>
@@ -39,7 +39,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     const SHIFT_NUMBER = {{ shift_number|tojson }};
     const TODAY = {{ today.isoformat()|tojson }};
     const MOZE_USUWAC = {{ moze_usuwac|tojson }};
