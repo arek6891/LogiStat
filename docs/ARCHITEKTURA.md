@@ -482,3 +482,35 @@ Operacje dopisaly: w zakladce Szkolenie oprocz szkolacego skanuje sie tez osoby 
 **Formuly w eksportach.** openpyxl zapisuje kazdy tekst zaczynajacy sie od `=` jako formule — format `@` tego nie zmienia (sprawdzone na openpyxl 3.1.5; `+`, `-`, `@` zostaja tekstem). Paketnummer w Przyjeciu zwrotu (tylko `strip()` i dlugosc) i numery kontenera / artykulu / kartonu w Dostawach (`kod_nosnika()` przepuszcza drukowalne ASCII) wpisuje konto stanowiska, a eksport pobiera lider — `=HYPERLINK("http://…")` byl w jego pliku zywym linkiem. Zamiast lapac kazde pole z osobna (komentarze, nazwy osob, pola importu tez tak trafiaja) `odpowiedz_xlsx()` przed zapisem zamienia na tekst kazda komorke-formule, ktorej eksport nie wpisal przez `formula()` (Invoice specification `=E*C`, `=SUM`, sumy Sorting Data) — bezpieczne domyslnie, takze dla przyszlych eksportow. Walidacji wejscia nie zaostrzalismy: numery paczek moga legalnie zaczynac sie od `%` czy cyfr, a regula na eksporcie jest jedna.
 
 **Mniejsze punkty przegladu (2026-11-09, drugi PR).** (1) **Zmiana hasla wylogowuje.** Sesja Flaska to podpisane ciasteczko z samym `_user_id` — po zmianie hasla skopiowane ciasteczko (tablet stanowiska: 30 dni) dzialalo dalej, odcinala je tylko dezaktywacja konta. `User.get_id()` daje „id:odcisk” (16 znakow sha256 z hasha hasla), `load_user()` porownuje (`hmac.compare_digest`) i odrzuca stary format; bez nowej kolumny i migracji. Kto zmienia wlasne haslo, dostaje `login_user()` ponownie — inaczej wylogowalby sam siebie. (2) **Stanowisko bez kodow identyfikatorow.** `GET /api/shift/attendances` (nieuzywany przez zaden ekran, ale `@magazyn_required`) dawal dla dowolnej daty pelne `User.to_dict()` — login, role, kod identyfikatora, takze liderow; z kodami mozna bylo rejestrowac przerwy i paczki za inne osoby bez identyfikatora. Konto stanowiska dostaje `{id, display_name}` i tylko dzisiejsza zmiane; to samo w odpowiedzi `/api/scan`. Kod szkolacego w `/api/time/training/*` zostaje — ekran porownuje z nim ponowny skan (zeby nie dopisac szkolacego jako szkolonego), a dotyczy tylko osob ze znacznikiem. (3) **Nazwy plikow eksportu** Forecast i Statystyk ogolnych braly surowy `date_from`/`date_to` (takze niepoprawny) — cudzyslow w linku zmienial nazwe / rozszerzenie zapisanego pliku; teraz z dat po odczycie. (4) **Czas logowania**: nieznany login liczy hash zastepczy, wiec odpowiedz trwa tyle co przy zlym hasle. Testy: `tests/test_bezpieczenstwo_sesji.py` (5 z 7 czerwonych na starym kodzie).
+
+## Audyt techniczny: zaleznosci, kontener, zasoby, naglowki (2026-12-09)
+
+Audyt (Claude, na prosbe autora) — architektura warstw oceniona dobrze; ryzyka byly
+poza struktura kodu. Poprawione w jednym PR:
+
+- **Zaleznosci przypiete co do jednej, takze posrednie.** SQLAlchemy nie bylo w
+  `requirements.txt` (przychodzilo z Flask-SQLAlchemy bez wersji): testrunner na .32
+  mial 2.0.52, obraz aplikacji 2.1.2, CI instalowalo najnowsze 2.1.10 — testy, CI
+  i produkcja chodzily na roznych wersjach, a kazde `up --build` moglo wciagnac nowa.
+  Podbite przy okazji: Flask 3.1.0 → 3.1.3 i Werkzeug 3.1.3 → 3.1.9 (pip-audit:
+  znane podatnosci), gunicorn 23 → 27.0.1 (bez zmian w naszych opcjach; 27 ostrzej
+  parsuje HTTP — sprawdzone przez proxy na .31), psycopg2-binary 2.9.13. Testrunner
+  budowany z `Dockerfile.testy` z tych samych plikow. Node w CI 20 (koniec wsparcia
+  IV 2026) → 22.
+- **Kontener nie jako root** (`USER app`) + `HEALTHCHECK` na `/login` (nie dotyka bazy).
+- **Chart.js i fonty lokalnie** (`static/vendor/`). Wczesniej jsDelivr bez SRI, i to
+  w dwoch wersjach (Forecast 4.4.0, Normy 4.4.1), oraz Google Fonts: bez internetu na
+  stanowisku wykresy nie dzialaly, a kazde otwarcie strony wysylalo IP do Google.
+  Fonty to wersje zmienne (jeden plik na krój i zakres znakow, `latin-ext` = polskie).
+- **Naglowki bezpieczenstwa w aplikacji**, nie w proxy — proxy IT nie jest nasze,
+  a `docs/nginx-logistat.conf` zadnych nie ustawial. CSP ma `'unsafe-inline'` dla
+  skryptow (bloki danych `tojson`, handlery onclick); przeniesienie handlerow do JS
+  pozwoliloby to zdjac — osobna praca.
+- **CSRF przez `Sec-Fetch-Site`.** SameSite=Lax chroni przed obcymi domenami, ale inne
+  aplikacje pod ta sama domena firmowa (i Jewelry-Tracker na tym samym hoscie) sa dla
+  przegladarki "same-site". Porownanie `Origin` z `Host` odpadlo: proxy moze przepisywac
+  Host na adres backendu i zablokowaloby wszystko. `Sec-Fetch-Site` liczy przegladarka;
+  brak naglowka (stara przegladarka, skrypt, testy) przepuszczamy — tokeny CSRF w ~150
+  wywolaniach fetch to duzo pracy za niewielki zysk ponad to.
+- Swiadome kompromisy zostaja (opisane wyzej w tym pliku): reczne `MIGRACJE_KOLUMN`
+  zamiast Alembica, JSON w Text, czynnosci rozpoznawane po nazwie, `Model.query`.

@@ -1,0 +1,7 @@
+# Obraz do uruchamiania testow na .32 (nie ma tam pytest ani venv) — te same,
+# przypiete wersje co produkcja. Przebuduj po kazdej zmianie requirements*.txt:
+#   docker build -t logistat-testrunner -f Dockerfile.testy .
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt

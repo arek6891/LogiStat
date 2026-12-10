@@ -1,7 +1,25 @@
-Flask==3.1.0
+# Produkcja. KAZDA paczka przypieta, takze zaleznosci posrednie (audyt 2026-12-09):
+# bez tego SQLAlchemy przychodzilo "jakie bylo" z Flask-SQLAlchemy i testrunner,
+# obraz aplikacji i CI mialy trzy rozne wersje (2.0.52 / 2.1.2 / 2.1.10).
+# Zmiana wersji = edycja tego pliku + pelne testy; liste odtworzysz `pip freeze`
+# w czystym python:3.11-slim po instalacji bezposrednich zaleznosci.
+
+# --- bezposrednie ---
+Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
 Flask-Login==0.6.3
-Werkzeug==3.1.3
+Werkzeug==3.1.9
+SQLAlchemy==2.1.10
 openpyxl==3.1.5
-gunicorn==23.0.0
-psycopg2-binary==2.9.10
+gunicorn==27.0.1
+psycopg2-binary==2.9.13
+
+# --- posrednie ---
+blinker==1.9.0
+click==8.5.1
+et_xmlfile==2.0.0
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+packaging==26.3
+typing_extensions==4.16.0

@@ -1,406 +1,582 @@
-# LogiStat — Specyfikacja bazy danych
+# SARA (LogiStat) — schemat bazy danych
 
-## Środowiska
+<!-- PLIK GENEROWANY: python scripts/generuj_dokumentacje.py — nie edytuj recznie; opisy pochodza z docstringow. -->
 
-| Środowisko | Host | Silnik | Baza | Użytkownik |
-|---|---|---|---|---|
-| Development | 10.153.1.32 | **PostgreSQL 16** (kontener `logistat-db`) | `logistat` | `logistat` |
-| Test | 10.153.1.31 | **PostgreSQL 16** (kontener `logistat-test-db`) | `logistat` | `logistat` |
-| Production | 10.153.1.30 | PostgreSQL 16 *(nie wdrożone)* | `logistat` | `logistat` |
+**PostgreSQL 16, wylacznie** (`DATABASE_URL` wymagany, SQLite usuniety 2026-09).
+Schemat tworzy `db.create_all()` z modeli w `logistat/models/` — **ORM jest jedynym
+zrodlem prawdy**, recznego pliku DDL nie ma i nie zakladamy (stary wpisywal JSONB
+i `DEFAULT NOW()` w czasie lokalnym). Ten plik jest generowany z tych samych modeli.
 
-Od 2026-09 LogiStat działa **wyłącznie na PostgreSQL** — obsługa SQLite została
-usunięta z kodu. `DATABASE_URL` jest wymagany; jego brak albo `sqlite://` kończy się
-wyjątkiem przy starcie (`resolve_database_url()`).
-Hasła w `.env` / `docker-compose.override.yml` na serwerze (`chmod 600`, poza repozytorium) —
-nigdy w kodzie ani w repozytorium. Procedura: `docs/DEPLOY.md`.
+- Nowa **tabela**: `create_all()` przy starcie. Nowa **kolumna** w istniejacej
+  tabeli: **musi** isc do `MIGRACJE_KOLUMN` w `logistat/baza.py` + przypadek
+  w `tests/test_migracje.py` (`create_all()` nie dokłada kolumn).
+- Czasy `TIMESTAMP WITHOUT TIME ZONE` = **naive UTC** (`teraz_utc()`), wyswietlane
+  Europe/Warsaw. JSON w `TEXT` (JSONB zakazany), zawsze przez akcesory `get_…`/`set_…`.
+- `"user"` to slowo zastrzezone — w SQL w cudzyslowie.
+- Pierwszy start serializowany `pg_advisory_lock` (`init_db()`), jednorazowe migracje
+  danych ze znacznikami w `app_setting`.
 
-> ⚠️ **Nie ma ręcznie pisanego pliku DDL i nie należy go zakładać.**
-> Schemat tworzy `db.create_all()` (ORM = źródło prawdy). W tym pliku
-> `category_data`/`rates_data` są `JSONB` — psycopg2 zwraca wtedy dict, a `get_category_data()`
-> robi na tym `json.loads`; a `DEFAULT NOW()` na `TIMESTAMP` wpisuje czas lokalny serwera do
-> kolumn, które aplikacja czyta jako naive UTC (2 h błędu w PL latem). Do decyzji: poprawić
-> (JSONB→TEXT, usunąć `DEFAULT NOW()`) albo usunąć plik.
+Kolumna **Domyslnie**: `py:` = wartosc z Pythona przy INSERT (nie w bazie),
+`db:` = `server_default`. Liczba tabel: **36**.
 
-**Tworzenie schematu jest serializowane między workerami.** Gunicorn importuje `app.py`
-raz na worker, więc przy **pustej** bazie wszystkie wchodzą jednocześnie w `db.create_all()`
-i `seed_data()`. Bez blokady przegrany dostaje `UniqueViolation` na `pg_class`,
-gunicorn melduje `Worker failed to boot` i ubija cały kontener — losowo, więc wygląda
-to na zaciętą instalację, nie na błąd. `init_db()` używa dlatego `pg_advisory_lock(5001)`.
-Dotyczy tylko pierwszego startu; na gotowej bazie `create_all()` i `seed_data()`
-są no-opami.
+## `activity`
 
----
+Model `Activity` (`logistat/models/zmiany.py`). —
 
-## Szacowany wolumen danych (5 lat)
-
-| Tabela | Wierszy/dzień | Razem 5 lat | Uwagi |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| `imported_carton` | ~1 500 | ~2 750 000 | Dominująca tabela |
-| `worker_time_event` | ~400 | ~730 000 | 100 pracowników × ~4 eventy/zmianę × 2 zmiany |
-| `daily_stat` | ~500 | ~910 000 | 50 pracowników × ~5 czynności × 2 zmiany |
-| `shift_attendance` | ~200 | ~365 000 | 100 pracowników × 2 zmiany |
-| `activity_assignment` | ~100 | ~182 500 | Przydziały liderów |
-| `general_stat` | ~25 | ~45 000 | Agregacja z CSV |
-| `forecast` | 1 | ~1 825 | Jeden wpis na dzień |
-| `shift` | 2 | ~3 650 | Dwie zmiany dziennie |
-| Słowniki | statyczne | < 1 000 | user, activity, country_mapping, cost_mapping |
-| **Łącznie** | | **~5 000 000** | **~2–3 GB** |
+| `id` | INTEGER | PK |  |
+| `name` | VARCHAR(100) | NOT NULL, UNIQUE |  |
+| `sort_order` | INTEGER |  | py: `0` |
+| `is_active` | BOOLEAN |  | py: `True` |
 
----
+## `activity_assignment`
 
-## Tabele
+Model `ActivityAssignment` (`logistat/models/zmiany.py`). —
 
-### `user`
-Pracownicy systemu. Trzy role: `operator` (skanuje barcode, bez loginu), `leader` (loguje się hasłem, obsługuje moduły), `admin` (pełen dostęp).
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| username | VARCHAR(100) | UNIQUE NOT NULL | Login (tylko leader/admin) |
-| display_name | VARCHAR(150) | NOT NULL | Imię i nazwisko |
-| barcode_id | VARCHAR(100) | UNIQUE | Kod kreskowy na karnecie (operator) |
-| password_hash | VARCHAR(200) | | Bcrypt hash; NULL dla operatorów |
-| role | VARCHAR(20) | NOT NULL DEFAULT 'operator' | operator / leader / admin |
-| is_active_user | BOOLEAN | NOT NULL DEFAULT TRUE | Soft-delete |
-| created_at | TIMESTAMP | NOT NULL DEFAULT NOW() | |
-| worker_type_id | INTEGER | FK → user_option.id, NULL | Rodzaj pracownika (Logwin / agencja) |
-| shift_group_id | INTEGER | FK → user_option.id, NULL | Nazwa zmiany (Zmiana A/B/C) — nie mylić z `shift` (zmiana 1/2 dnia) |
-| is_trainer | BOOLEAN | NOT NULL DEFAULT FALSE | „🎓 Szkolący" — może rejestrować szkolenie; paczki ze szkolenia = 100% celu w Normach (2026-10-06, `migrate_columns()`) |
+| `id` | INTEGER | PK |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id` |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id` |  |
+| `activity_id` | INTEGER | NOT NULL, FK → `activity.id` |  |
+| `is_suggestion` | BOOLEAN |  | py: `False` |
+| `assigned_by` | INTEGER | FK → `user.id` |  |
+| `assigned_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
 
----
+## `akcja_dekoracji`
 
-### `user_option`
-Pozycje list rozwijanych na koncie użytkownika, zarządzane przez admina (`/admin/user-options`). Seed jednorazowy (znacznik `user_options_seeded` w `app_setting`): Logwin / Agencja 1 / Agencja 2 oraz Zmiana A / B / C. Pozycji przypisanej komukolwiek nie da się usunąć.
+Model `AkcjaDekoracji` (`logistat/models/dekoracje.py`). Akcja — nadrzedna nad reszta modulu. `zakonczona_at` ustawione = w historii (znika z Gantta); przywrocenie czysci je.
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| kind | VARCHAR(30) | NOT NULL | `worker_type` / `shift_group` |
-| name | VARCHAR(100) | NOT NULL, UNIQUE (kind, name) | Wyświetlana nazwa |
-| sort_order | INTEGER | DEFAULT 0 | Kolejność w liście |
+| `id` | INTEGER | PK |  |
+| `nazwa` | VARCHAR(150) | NOT NULL |  |
+| `data_od` | DATE | NOT NULL |  |
+| `data_do` | DATE | NOT NULL |  |
+| `zakonczona_at` | TIMESTAMP WITHOUT TIME ZONE | INDEX |  |
+| `zakonczyl_id` | INTEGER | FK → `user.id` |  |
+| `utworzyl_id` | INTEGER | FK → `user.id` |  |
+| `utworzono_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `typ_dostawy` | VARCHAR(20) |  |  |
 
----
+## `app_setting`
 
-### `activity`
-Słownik czynności produkcyjnych (np. "Post Processing", "Textile-Picking"). Zarządzany przez admina.
+Model `AppSetting` (`logistat/models/ustawienia.py`). Generic key/value store for app-wide configurable settings.
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| name | VARCHAR(100) | UNIQUE NOT NULL | |
-| sort_order | INTEGER | NOT NULL DEFAULT 0 | Kolejność w UI |
-| is_active | BOOLEAN | NOT NULL DEFAULT TRUE | |
+| `key` | VARCHAR(100) | PK |  |
+| `value` | VARCHAR(500) |  |  |
 
----
+## `cena_zwrotow`
 
-### `shift`
-Zmiana robocza (data + numer zmiany 1 lub 2). Tworzona automatycznie przez lidera przy skanowaniu.
+Model `CenaZwrotow` (`logistat/models/zwroty.py`). Price czynnosci Invoice specification w miesiacu (EUR) — ustawia admin.
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| date | DATE | NOT NULL | |
-| shift_number | SMALLINT | NOT NULL | 1 lub 2 |
-| created_at | TIMESTAMP | NOT NULL DEFAULT NOW() | |
+| `rok` | INTEGER | PK |  |
+| `miesiac` | INTEGER | PK |  |
+| `czynnosc` | VARCHAR(30) | PK |  |
+| `cena` | FLOAT | NOT NULL |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
 
-**Unique:** `(date, shift_number)`
+## `cost_mapping`
 
----
+Model `CostMapping` (`logistat/models/rozliczenie.py`). —
 
-### `shift_attendance`
-Obecność operatora na zmianie — rejestrowana skanem kodu kreskowego przez lidera.
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| shift_id | INTEGER | FK → shift.id NOT NULL | |
-| user_id | INTEGER | FK → user.id NOT NULL | |
-| scanned_at | TIMESTAMP | NOT NULL DEFAULT NOW() | |
+| `id` | INTEGER | PK |  |
+| `year` | INTEGER | NOT NULL |  |
+| `month` | INTEGER | NOT NULL |  |
+| `rates_data` | TEXT |  | py: `'{}'` |
+| `created_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `updated_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `updated_by` | INTEGER | FK → `user.id` |  |
 
-**Unique:** `(shift_id, user_id)`
+- UNIQUE (year, month) `uq_cost_mapping_ym`
 
----
+## `country_mapping`
 
-### `activity_assignment`
-Przydzielenie operatora do czynności na danej zmianie (drag & drop przez lidera).
+Model `CountryMapping` (`logistat/models/rozliczenie.py`). —
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| shift_id | INTEGER | FK → shift.id NOT NULL | |
-| user_id | INTEGER | FK → user.id NOT NULL | |
-| activity_id | INTEGER | FK → activity.id NOT NULL | |
-| is_suggestion | BOOLEAN | NOT NULL DEFAULT FALSE | Podpowiedź AI (30-dniowa średnia) |
-| assigned_by | INTEGER | FK → user.id | Lider który przydzielił |
-| assigned_at | TIMESTAMP | NOT NULL DEFAULT NOW() | |
+| `id` | INTEGER | PK |  |
+| `country` | VARCHAR(150) | NOT NULL |  |
+| `innenauftrag` | VARCHAR(100) | NOT NULL |  |
 
-**Unique:** `(shift_id, user_id, activity_id)`
+## `czynnosc_dodatkowa`
 
----
+Model `CzynnoscDodatkowa` (`logistat/models/zadania.py`). Pozycja listy Supervisor → Czynności dodatkowe. Uzyta w zadaniu → tylko wylaczenie / zmiana nazwy (jak listy zwrotow i Dekoracji).
 
-### `szkolenie_czynnosci`
-Osoba przeszkolona w czynności — tylko taką można przydzielić (2026-10-13, `create_all()`). Brak wiersza = brak szkolenia. Jednorazowo wszyscy istniejący × wszystkie czynności (`zaznacz_wszystkich_przeszkolonych()`, znacznik `app_setting.migracja_szkolenia_czynnosci`).
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| user_id | INTEGER | PK, FK → user.id | |
-| activity_id | INTEGER | PK, FK → activity.id | |
-| dodano_at | TIMESTAMP | | naive UTC |
-| dodal_id | INTEGER | FK → user.id, NULL | Kto zaznaczył (NULL = migracja) |
+| `id` | INTEGER | PK |  |
+| `nazwa` | VARCHAR(100) | NOT NULL, UNIQUE |  |
+| `kolejnosc` | INTEGER | NOT NULL | py: `0` |
+| `aktywna` | BOOLEAN | NOT NULL | py: `True` |
 
----
+## `daily_stat`
 
-### `daily_stat`
-Wpisy ilości wykonanych sztuk per pracownik per czynność per zmiana. Audit trail.
+Model `DailyStat` (`logistat/models/zmiany.py`). —
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| shift_id | INTEGER | FK → shift.id NOT NULL | |
-| user_id | INTEGER | FK → user.id NOT NULL | |
-| activity_id | INTEGER | FK → activity.id NOT NULL | |
-| quantity | INTEGER | NOT NULL DEFAULT 0 | |
-| note | VARCHAR(300) | | |
-| entered_by | INTEGER | FK → user.id | |
-| entered_at | TIMESTAMP | DEFAULT NOW() | |
-| modified_by | INTEGER | FK → user.id | |
-| modified_at | TIMESTAMP | | |
+| `id` | INTEGER | PK |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id` |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id` |  |
+| `activity_id` | INTEGER | NOT NULL, FK → `activity.id` |  |
+| `quantity` | INTEGER |  | py: `0` |
+| `note` | VARCHAR(300) |  |  |
+| `entered_by` | INTEGER | FK → `user.id` |  |
+| `entered_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `modified_by` | INTEGER | FK → `user.id` |  |
+| `modified_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
 
-**Unique:** `(shift_id, user_id, activity_id)`
+- UNIQUE (shift_id, user_id, activity_id) `uq_stat_shift_user_activity`
 
----
+## `etap_akcji`
 
-### `country_mapping`
-Słownik mapowania kraju na numer zlecenia wewnętrznego (Innenauftrag) z systemu logistycznego.
+Model `EtapAkcji` (`logistat/models/dekoracje.py`). Kamien milowy akcji (2026-10-29): termin od–do etapu z `ETAPY_AKCJI` (`etap` = klucz). Wiersz powstaje przy pierwszym wpisaniu terminu; brak wiersza = etap bez terminu. Daty wewnatrz dat akcji (pilnuje API).
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| country | VARCHAR(150) | NOT NULL | Nazwa kraju |
-| innenauftrag | VARCHAR(100) | NOT NULL | Kod zlecenia z systemu |
+| `id` | INTEGER | PK |  |
+| `akcja_id` | INTEGER | NOT NULL, FK → `akcja_dekoracji.id`, INDEX |  |
+| `etap` | VARCHAR(30) | NOT NULL |  |
+| `data_od` | DATE |  |  |
+| `data_do` | DATE |  |  |
+| `nie_dotyczy` | BOOLEAN | NOT NULL | py: `False` |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
 
----
+- UNIQUE (akcja_id, etap) `uq_etap_akcji`
 
-### `imported_carton`
-**Główna tabela — największy wolumen.** Każdy wiersz = jeden karton z importu CSV. Deduplikacja po `barcode`.
+## `forecast`
 
-| Kolumna | Typ | Ograniczenia | Opis |
+Model `Forecast` (`logistat/models/rozliczenie.py`). —
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | BIGSERIAL | PK | |
-| barcode | VARCHAR(100) | UNIQUE NOT NULL | EAN-128, klucz dedulikacji |
-| land | VARCHAR(150) | | Kraj/Innenauftrag z CSV |
-| stueckzahl | INTEGER | DEFAULT 0 | Ilość sztuk w kartonie |
-| kategorie | VARCHAR(100) | | Kategoria produktu |
-| ziel_datum | DATE | | Ziel-Datum z pliku — **tylko informacyjnie** od 2026-10 (nie grupuje, nieobowiązkowa) |
-| data_pliku | DATE | | **Data pliku** — dzień pracy podany przy imporcie; **klucz linii rozliczenia** (= `general_stat.loading_date`), Dashboard, Forecast, filtry. Stare paczki: lokalny dzień `imported_at` (migracja 2026-10) |
-| uebergabe_nr | VARCHAR(100) | | Numer listy (agreguje kartony w GeneralStat) |
-| country_mapping_id | INTEGER | FK → country_mapping.id | |
-| imported_at | TIMESTAMP | naive UTC | Jeden czas na cały plik — import = (imported_by, minuta, data_pliku) przy grupowej poprawie daty |
-| imported_by | INTEGER | FK → user.id | Admin który importował |
-| processed_by | INTEGER | FK → user.id | Pracownik który zeskanował karton |
-| processed_at | TIMESTAMP | | Czas skanowania kartonu |
-| scan_start_at | TIMESTAMP | | Start procesowania (moduł Czasy paczek) |
-| scan_start_by | INTEGER | FK → user.id | |
-| scan_end_at | TIMESTAMP | | Koniec procesowania |
-| scan_end_by | INTEGER | FK → user.id | |
-| double_rate | BOOLEAN | DEFAULT FALSE | Paczka liczona jako double rate (checkbox w Paczkach) → generuje żółtą linię w GeneralStat |
-| added_manually | BOOLEAN | DEFAULT FALSE | Paczka dodana ręcznie w `/paczki` |
-| modified_at / modified_by | TIMESTAMP / INTEGER | | Ostatnia ręczna zmiana (edycja, ✎ Ilości, grupowa zmiana daty pliku) |
-| scan_category_data | TEXT (JSON) | DEFAULT '{}' | Ilości per kategoria wpisane przy końcu paczki — źródło rozliczenia linii `scan` |
+| `id` | INTEGER | PK |  |
+| `date` | DATE | NOT NULL, UNIQUE |  |
+| `quantity` | INTEGER |  | py: `0` |
+| `notes` | VARCHAR(500) |  |  |
+| `created_by` | INTEGER | FK → `user.id` |  |
+| `created_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `updated_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `updated_by` | INTEGER | FK → `user.id` |  |
 
-**Indeksy:** `ziel_datum`, `data_pliku`, `uebergabe_nr`, `processed_by`, `land`, `imported_at`
+## `general_stat`
 
----
+Model `GeneralStat` (`logistat/models/rozliczenie.py`). —
 
-### `udzial_paczki`
-Udział jednej osoby w paczce, gdy pracuje przy niej **więcej niż jedna** (2026-10-13).
-Paczka jednej osoby **nie ma wierszy** — czyta się ją z pól `imported_carton`. Tabela z `create_all()`.
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| carton_id | INTEGER | FK → imported_carton.id, NOT NULL, indeks | Paczka |
-| user_id | INTEGER | FK → user.id, NOT NULL, indeks | Osoba |
-| rodzaj | VARCHAR(20) | NOT NULL | `przekazana` (paczka do dokończenia — kolejno) · `zespol` (pakowanie zespołowe — równolegle) |
-| start_at / end_at | TIMESTAMP | start NOT NULL | Naive UTC; `end_at` NULL = osoba jeszcze pracuje |
-| ilosci | TEXT (JSON) | DEFAULT '{}' | Ilości per kategoria wpisane przez tę osobę |
-| zamkniete_przez | INTEGER | FK → user.id | Kto zamknął CUDZY udział („zamknij dla wszystkich” / lider) — bez ilości, poza normami |
+| `id` | INTEGER | PK |  |
+| `loading_date` | DATE | NOT NULL |  |
+| `week_number` | INTEGER | NOT NULL |  |
+| `list_id` | VARCHAR(100) | NOT NULL |  |
+| `country_of_destination` | VARCHAR(150) |  |  |
+| `country_ledger` | VARCHAR(150) | NOT NULL |  |
+| `amounts` | INTEGER |  | py: `0` |
+| `category_data` | TEXT |  | py: `'{}'` |
+| `double_rate_category_data` | TEXT |  | py: `'{}'` |
+| `category_source` | VARCHAR(10) |  | py: `'manual'` |
+| `created_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `updated_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `updated_by` | INTEGER | FK → `user.id` |  |
 
-`imported_carton.scan_category_data` = **suma** `ilosci` wszystkich udziałów (z sumy, nie delta);
-`scan_end_*` ustawiane dopiero, gdy nie został nikt otwarty.
+- UNIQUE (list_id, country_ledger, loading_date) `uq_general_stat`
 
----
+## `historia_celu`
 
-### `general_stat`
-Dane zagregowane z importów CSV/Excel. Grupowanie po **`(uebergabe_nr, land, data_pliku)`** — `klucz_linii()` w kodzie (do 2026-10: po `ziel_datum`). Ilości kategorii jako JSON w kolumnie **TEXT** (JSONB jest zakazany — psuje `json.loads` w akcesorach).
+Model `HistoriaCelu` (`logistat/models/czas_pracy.py`). Cel szt./h obowiazujacy od dnia `dzien` (do nastepnego wpisu).
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| loading_date | DATE | NOT NULL | = **data pliku** paczek linii; od niej miesiąc stawek i numer tygodnia |
-| week_number | SMALLINT | NOT NULL | Numer tygodnia ISO |
-| list_id | VARCHAR(100) | NOT NULL | = uebergabe_nr z ImportedCarton |
-| country_of_destination | VARCHAR(150) | | Kraj docelowy (z CountryMapping) |
-| country_ledger | VARCHAR(150) | NOT NULL | = land z ImportedCarton |
-| amounts | INTEGER | DEFAULT 0 | Suma stueckzahl dla grupy |
-| category_data | TEXT (JSON) | DEFAULT '{}' | Ilości per kategoria (normalna linia) |
-| double_rate_category_data | TEXT (JSON) | DEFAULT '{}' | Ilości per kategoria dla **żółtej linii** double rate (wpisywane ręcznie) |
-| category_source | VARCHAR(10) | DEFAULT 'manual' | `manual` (wpisane ręcznie, recompute nie rusza) albo `scan` (suma `scan_category_data` paczek) |
-| created_at | TIMESTAMP | DEFAULT NOW() | |
-| updated_at | TIMESTAMP | | |
-| updated_by | INTEGER | FK → user.id | |
+| `dzien` | DATE | PK |  |
+| `wartosc` | INTEGER | NOT NULL |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
 
-**Unique:** `(list_id, country_ledger, loading_date)`  
-**Indeksy:** `loading_date`, `list_id`
+## `ilosc_miesiaca_zwrotow`
 
-> **Usunięte 2026-09-01:** kolumna `double_rate` (stary mnożnik ×2 per-linia). Wypadła
-> z modelu razem ze swoim jedynym writerem — `PUT /api/packages/uebergabe-double-rate`.
-> Żółta linia liczy się z `double_rate_amount_map()`, czyli z flag na kartonach, nie stąd.
-> **W istniejących bazach kolumna fizycznie zostaje** (nullable, z defaultem) — nic nie
-> migrujemy, kod jej po prostu nie dotyka. `db.create_all()` na świeżej bazie już jej
-> nie założy, więc schematy starych i nowych instalacji różnią się o tę jedną kolumnę.
+Model `IloscMiesiacaZwrotow` (`logistat/models/zwroty.py`). Reczna liczba miesiaca: ilosc czynnosci Invoice specification (klucz z KLUCZE_FAKTURY) albo POS processed z Sorting Data (KLUCZ_POS).
 
-**Struktura `category_data`:**
-```json
-{
-  "labelling_on":      {"amount": 120, "cost": 0.0},
-  "labelling_tvl":     {"amount": 0,   "cost": 0.0},
-  "labelling_try":     {"amount": 45,  "cost": 0.0},
-  "textile":           {"amount": 300, "cost": 0.0},
-  "accessoire":        {"amount": 0,   "cost": 0.0},
-  "sunglasses":        {"amount": 0,   "cost": 0.0},
-  "card_facture":      {"amount": 0,   "cost": 0.0},
-  "labelling_polybag": {"amount": 0,   "cost": 0.0},
-  "sorting":           {"amount": 0,   "cost": 0.0}
-}
-```
-`carton_labeling` usunięto z kategorii 2026-09 — stare wpisy w JSON-ie są ignorowane
-(`to_dict()` iteruje po `STAT_CATEGORIES`).
-
----
-
-### `app_setting`
-Generyczny magazyn klucz/wartość na ustawienia aplikacji. Czytany przez
-`get_setting()` / `get_setting_int()`; wartości domyślne dla znanych kluczy siedzą
-w `SETTING_DEFAULTS` w kodzie, więc brak wiersza nie jest błędem.
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| key | VARCHAR(100) | PK | Nazwa ustawienia |
-| value | VARCHAR(500) | | Wartość jako tekst; konwersję robi akcesor |
+| `rok` | INTEGER | PK |  |
+| `miesiac` | INTEGER | PK |  |
+| `klucz` | VARCHAR(30) | PK |  |
+| `wartosc` | INTEGER |  |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
 
-**Znane klucze:**
+## `imported_carton`
 
-| Klucz | Domyślnie | Opis |
-|---|---|---|
-| `break_threshold_minutes` | `30` | Próg czasu przerwy podświetlany na czerwono w `/worker-times`; edytowalny w `/admin/settings` (`PUT /api/settings`) |
-| `max_work_minutes` / `min_break_minutes` | `660` / `15` | Progi filtra „⚠️ Tylko błędy" w `/worker-times` |
-| `norm_good_pct` / `norm_weak_pct` / `min_packages_rank` | `110` / `90` / `3` | Progi oceny w Normach |
-| `target_szt_h` | `0` | Cel lidera w Normach (0 = nieustawiony; `PUT /api/stats/target`) |
-| `kategoria_pl:<kategoria>` | *(brak = domyślna)* | Polska nazwa kategorii dla pracownika (`/admin/category-labels`); pusta lub równa domyślnej = wiersz usuwany |
-| `user_options_seeded` | — | Znacznik jednorazowego seedu list na koncie |
-| `migracja_data_pliku` | — | Znacznik jednorazowej migracji daty pliku (2026-10): uzupełnienie `data_pliku` i przeklucz linii `general_stat` |
+Model `ImportedCarton` (`logistat/models/paczki.py`). —
 
-### `cost_mapping`
-Stawki kosztów per kategoria per miesiąc/rok. Używane do wyliczania kosztów w GeneralStat.
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| year | SMALLINT | NOT NULL | |
-| month | SMALLINT | NOT NULL | 1–12 |
-| rates_data | JSONB | DEFAULT '{}' | Stawki per kategoria (EUR/szt.) |
-| created_at | TIMESTAMP | DEFAULT NOW() | |
-| updated_at | TIMESTAMP | | |
-| updated_by | INTEGER | FK → user.id | |
+| `id` | INTEGER | PK |  |
+| `barcode` | VARCHAR(100) | NOT NULL, UNIQUE |  |
+| `land` | VARCHAR(150) |  |  |
+| `stueckzahl` | INTEGER |  | py: `0` |
+| `kategorie` | VARCHAR(100) |  |  |
+| `ziel_datum` | DATE |  |  |
+| `data_pliku` | DATE |  |  |
+| `uebergabe_nr` | VARCHAR(100) |  |  |
+| `country_mapping_id` | INTEGER | FK → `country_mapping.id` |  |
+| `imported_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `imported_by` | INTEGER | FK → `user.id` |  |
+| `processed_by` | INTEGER | FK → `user.id` |  |
+| `processed_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `double_rate` | BOOLEAN |  | py: `False` |
+| `scan_start_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `scan_start_by` | INTEGER | FK → `user.id` |  |
+| `scan_end_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `scan_end_by` | INTEGER | FK → `user.id` |  |
+| `added_manually` | BOOLEAN |  | py: `False` |
+| `modified_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `modified_by` | INTEGER | FK → `user.id` |  |
+| `scan_category_data` | TEXT |  | py: `'{}'` |
+| `tabela_ilosci` | TEXT |  |  |
+| `roznica` | BOOLEAN | NOT NULL | py: `False` |
+| `roznica_potwierdzona_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `roznica_potwierdzona_przez` | INTEGER | FK → `user.id` |  |
 
-**Unique:** `(year, month)`
+## `index_dekoracji`
 
-**Struktura `rates_data`:**
-```json
-{
-  "labelling_on":      0.05,
-  "labelling_tvl":     0.04,
-  "textile":           0.12,
-  ...
-}
-```
+Model `IndexDekoracji` (`logistat/models/dekoracje.py`). Index akcji = szablon / zestaw displaya. Haki razem = stojaki × haki na stojak (liczone, nie zapisywane). Produktywnosc w sztukach na osobogodzine.
 
----
-
-### `forecast`
-Plan dzienny — jeden wpis na dzień, wpisywany ręcznie przez lidera. Porównywany z actual (suma `stueckzahl` paczek per **data_pliku**; do 2026-10 per ziel_datum).
-
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| date | DATE | UNIQUE NOT NULL | |
-| quantity | INTEGER | DEFAULT 0 | Planowana ilość kartonów |
-| notes | VARCHAR(500) | | |
-| created_by | INTEGER | FK → user.id | |
-| created_at | TIMESTAMP | DEFAULT NOW() | |
-| updated_at | TIMESTAMP | | |
-| updated_by | INTEGER | FK → user.id | |
+| `id` | INTEGER | PK |  |
+| `akcja_id` | INTEGER | NOT NULL, FK → `akcja_dekoracji.id`, INDEX |  |
+| `nazwa` | VARCHAR(150) | NOT NULL |  |
+| `kolejnosc` | INTEGER | NOT NULL | py: `0` |
+| `ilosc_stojakow` | INTEGER |  |  |
+| `typ_id` | INTEGER | FK → `slownik_dekoracji.id` |  |
+| `model_id` | INTEGER | FK → `slownik_dekoracji.id` |  |
+| `haki_na_stojak` | INTEGER |  |  |
+| `strony_na_stojak` | INTEGER |  |  |
+| `rgd` | INTEGER |  |  |
+| `displays` | INTEGER |  |  |
+| `akcesoria` | INTEGER |  |  |
+| `pos` | INTEGER |  |  |
+| `prod_hakowania` | FLOAT |  |  |
+| `prod_dekorowania` | FLOAT |  |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
 
----
+## `karton_beeline`
 
-### `historia_celu`
-Cel szt./h (`target_szt_h`) obowiązujący od dnia `dzien` do następnego wpisu (2026-10-06, `create_all()`). Pierwszy wiersz `2000-01-01` = cel sprzed historii (`zasiej_historie_celu()`). Używany do liczenia paczek ze szkolenia celem z dnia paczki i (od 2026-10-13) do „% celu” w Normach — każdy dzień swoim celem.
+Model `KartonBeeline` (`logistat/models/dekoracje.py`). Karton z dostawy Beeline (2026-10-29) — skan kodu z numerem kartonu. Ten sam numer w akcji tylko raz (unikalne, 409 z kto / kiedy).
 
-| Kolumna | Typ | Ograniczenia | Opis |
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| dzien | DATE | PK | Od kiedy obowiązuje |
-| wartosc | INTEGER | NOT NULL | Cel szt./h (0 = brak) |
-| zmienil_id | INTEGER | FK → user.id, NULL | Kto wpisał (2026-10-13, `migrate_columns()`) |
-| zmieniono_at | TIMESTAMP | NULL | Kiedy, naive UTC (2026-10-13, `migrate_columns()`) |
+| `id` | INTEGER | PK |  |
+| `akcja_id` | INTEGER | NOT NULL, FK → `akcja_dekoracji.id`, INDEX |  |
+| `numer` | VARCHAR(50) | NOT NULL |  |
+| `kiedy` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `kto_id` | INTEGER | FK → `user.id` |  |
 
----
+- UNIQUE (akcja_id, numer) `uq_karton_beeline`
 
-### `worker_time_event`
-Eventy czasu pracy pracownika: rozpoczęcie/zakończenie przerwy, koniec pracy. Stan przerwy = `count(break_start) − count(break_end)`.
+## `kontener_dostawy`
 
-| Kolumna | Typ | Ograniczenia | Opis |
+Model `KontenerDostawy` (`logistat/models/dekoracje.py`). Dostawa kontenerowa akcji (2026-10-29) = jeden kontener; zaklada go pierwszy wiersz wpisany na stanowisku, ten sam numer drugi raz dopisuje do niego. Pusty (ostatni wiersz usuniety) znika.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
 |---|---|---|---|
-| id | SERIAL | PK | |
-| user_id | INTEGER | FK → user.id NOT NULL | |
-| shift_id | INTEGER | FK → shift.id NOT NULL | |
-| event_type | VARCHAR(20) | NOT NULL | `break_start` / `break_end` / `other_start` / `other_end` / `training_start` / `training_end` / `trainee_start` / `trainee_end` / `work_end` |
-| timestamp | TIMESTAMP | NOT NULL DEFAULT NOW() | |
-| recorded_by | INTEGER | FK → user.id | |
-| is_manual | BOOLEAN | DEFAULT FALSE | Korekta ręczna przez lidera |
-| note | VARCHAR(300) | | |
-| training_lead_id | INTEGER | FK → user.id, NULL | Tylko `trainee_*`: kto prowadzi szkolenie (2026-10-08, `migrate_columns()`) |
+| `id` | INTEGER | PK |  |
+| `akcja_id` | INTEGER | NOT NULL, FK → `akcja_dekoracji.id`, INDEX |  |
+| `numer` | VARCHAR(50) | NOT NULL |  |
+| `utworzono_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `utworzyl_id` | INTEGER | FK → `user.id` |  |
 
-**Indeksy:** `(user_id, shift_id)`, `shift_id`
+- UNIQUE (akcja_id, numer) `uq_kontener_dostawy`
 
----
+## `licencja_zwrotow`
 
-## Reguły biznesowe zakodowane w aplikacji
+Model `LicencjaZwrotow` (`logistat/models/zwroty.py`). Wiersz Sorting Data: licencja (boxes built) albo wysylka (boxes shipped).
 
-- Przerwa >30 min podświetlana czerwono w widoku Czasy pracowników
-- `ImportedCarton.barcode` deduplikowany przy imporcie CSV — duplikaty pomijane
-- `GeneralStat` tworzona/aktualizowana automatycznie przy imporcie CSV
-- **Double rate:** paczka z `imported_carton.double_rate = TRUE` generuje w GeneralStat drugą, żółtą linię — Amounts = suma `stueckzahl` takich paczek w grupie, kategorie ręcznie w `double_rate_category_data`. Obie linie ×1 (podwojenie z policzenia paczek dwa razy)
-- **Czas paczek:** paczkę w trakcie obsługuje tylko pracownik, który ją rozpoczął; paczka zakończona (`scan_end_at`) jest zablokowana przed ponownym startem/końcem
-- **Statystyki:** zakończone paczki (`scan_end_by`) liczą się automatycznie do modułu Statystyki jako pozycje `📦 Paczki` (liczba) i `📦 Paczki (szt.)`, po dacie `scan_end_at` — brak osobnej tabeli, wyliczane w locie
-- Soft-delete użytkowników: `is_active_user = FALSE` zamiast usunięcia
-- Wszystkie timestamps w UTC; frontend konwertuje do czasu lokalnego przez `new Date(iso).toLocaleTimeString('pl')`
-- Timeout skanera EAN-128: 300 ms (bufferowanie klawiszy HID)
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `rodzaj` | VARCHAR(10) | NOT NULL |  |
+| `nazwa` | VARCHAR(100) | NOT NULL |  |
+| `kolejnosc` | INTEGER | NOT NULL | py: `0` |
+| `aktywna` | BOOLEAN | NOT NULL | py: `True` |
 
----
+- UNIQUE (rodzaj, nazwa) `uq_licencja_zwrotow_nazwa`
 
-## TODO / Odłożone
+## `pos_dekoracji`
 
-- ✅ **Import Excel** — zrobione: `POST /api/import/excel` (openpyxl), wspólny pipeline z CSV.
-- ✅ **Backup automatyczny** — `scripts/backup-logistat.sh` (`pg_dump`, gzip, retencja 14 dni,
-  kontrola kompletności zrzutu) + cron 22:30 na `.31`. Odtworzenie: patrz `docs/DEPLOY.md`.
-- ✅ **Migracja do PostgreSQL** — zrobione na teście (`.31`) 2026-08-31. Zostaje produkcja
-  na `.30` (blokada: brak dostępu SSH).
-- **Zmierzony przyrost** (2026-08-31, `dbstat` + kontener Postgresa, ten sam zestaw danych):
-  `imported_carton` 278 B/wiersz w SQLite vs **248 B w Postgresie** (Postgres mniejszy —
-  SQLite trzyma 7 kolumn DATETIME jako 26-znakowy TEXT, Postgres jako 8-bajtowy `timestamp`);
-  `worker_time_event` 77 → 128 B, `daily_stat` 63 → 138 B, `general_stat` 648 → 899 B.
-  Cały zestaw: 41,6 MB (SQLite) vs 56 MB (Postgres) ≈ ×1,35. Przy 500–1000 paczek/dzień
-  i 250 dniach roboczych to **~50–90 MB/rok**; pusty klaster Postgresa to dodatkowo 38,6 MB,
-  a `pg_wal` może dobić do 1 GB (`max_wal_size`). Szacunek 2–3 GB / 5 lat z tabeli powyżej
-  był zawyżony ~3× (zakładał 1 500 paczek/dzień).
+Model `PosDekoracji` (`logistat/models/dekoracje.py`). Numer POS z listy do etykiet (Dekoracje → Etykiety POS, 2026-10-28). Import z Excela dodaje nowe i aktualizuje istniejace po `numer`; `import_at` = ostatni import, ktory ten wiersz zawieral (druk „z ostatniego importu”). `post_processing` NULL = nie ustalono.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `numer` | VARCHAR(50) | NOT NULL, UNIQUE |  |
+| `post_processing` | BOOLEAN |  |  |
+| `utworzono_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `utworzyl_id` | INTEGER | FK → `user.id` |  |
+| `import_at` | TIMESTAMP WITHOUT TIME ZONE | INDEX |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+
+## `pozycja_dostawy`
+
+Model `PozycjaDostawy` (`logistat/models/dekoracje.py`). Wiersz dostawy kontenerowej: artykul, kartony, PU. Ten sam artykul moze byc w kilku wierszach — sumuje sie. `token` z ekranu stanowiska: ponowienie tego samego zapisu (podwojny Enter, siec) nie dodaje drugiego wiersza.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `kontener_id` | INTEGER | NOT NULL, FK → `kontener_dostawy.id`, INDEX |  |
+| `artykul` | VARCHAR(50) | NOT NULL |  |
+| `kartony` | INTEGER | NOT NULL |  |
+| `pu` | INTEGER | NOT NULL |  |
+| `token` | VARCHAR(64) | UNIQUE |  |
+| `kiedy` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `kto_id` | INTEGER | FK → `user.id` |  |
+
+## `proba_logowania`
+
+Model `ProbaLogowania` (`logistat/models/uzytkownicy.py`). Nieudana proba logowania (2026-10-19) — do limitu `zablokowane_logowanie()`. Login zapisany malymi literami; udane logowanie kasuje proby tego loginu.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `login` | VARCHAR(100) | NOT NULL, INDEX |  |
+| `kiedy` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL, INDEX | py: `teraz_utc()` |
+| `adres_ip` | VARCHAR(64) |  |  |
+
+## `przydzial_zwrotow`
+
+Model `PrzydzialZwrotow` (`logistat/models/zwroty.py`). Osoba na stanowisku zwrotow (konto roli `stanowisko`) albo jako Support przy nim (`support` — bez paczek i statystyk, od 2026-10-29; wczesniej Support bez stolu, `stanowisko_id` NULL) — od `od` do `do` (NULL = trwa). Przeniesienie = zamkniecie + nowy wiersz w tej samej chwili; historii sie nie poprawia. Najwyzej jeden otwarty wiersz na osobe (indeks czesciowy).
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id`, INDEX |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id` |  |
+| `stanowisko_id` | INTEGER | FK → `user.id` |  |
+| `support` | BOOLEAN | NOT NULL | py: `False` |
+| `od` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL, INDEX | py: `teraz_utc()` |
+| `do` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `przydzielil_id` | INTEGER | FK → `user.id` |  |
+
+- UNIQUE INDEX `uq_przydzial_zwrotow_otwarty` (user_id) WHERE "do" IS NULL
+
+## `ruch_stojaka`
+
+Model `RuchStojaka` (`logistat/models/dekoracje.py`). Zmiana strefy stojaka: skan na stanowisku albo poprawka lidera w tabeli (`recznie`). `z_strefy_id` NULL = pierwsze odlozenie.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `stojak_id` | INTEGER | NOT NULL, FK → `stojak_dekoracji.id`, INDEX |  |
+| `z_strefy_id` | INTEGER | FK → `slownik_dekoracji.id` |  |
+| `do_strefy_id` | INTEGER | NOT NULL, FK → `slownik_dekoracji.id` |  |
+| `kiedy` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `kto_id` | INTEGER | FK → `user.id` |  |
+| `recznie` | BOOLEAN | NOT NULL | py: `False` |
+
+## `shift`
+
+Model `Shift` (`logistat/models/zmiany.py`). —
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `date` | DATE | NOT NULL |  |
+| `shift_number` | INTEGER | NOT NULL |  |
+| `created_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+
+- UNIQUE (date, shift_number) `uq_shift_date_number`
+
+## `shift_attendance`
+
+Model `ShiftAttendance` (`logistat/models/zmiany.py`). —
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id` |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id` |  |
+| `scanned_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `pierwotny_skan` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `poprawione_przez` | INTEGER | FK → `user.id` |  |
+| `poprawione_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+
+- UNIQUE (shift_id, user_id) `uq_attendance_shift_user`
+
+## `slownik_dekoracji`
+
+Model `SlownikDekoracji` (`logistat/models/dekoracje.py`). Pozycja listy z Supervisor → Listy Dekoracji: typ stojaka (Twin, Solo…) albo model stojaka (Gondola…). Uzyta w indexie → tylko wylaczenie / nazwa.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `rodzaj` | VARCHAR(20) | NOT NULL |  |
+| `nazwa` | VARCHAR(100) | NOT NULL |  |
+| `kolejnosc` | INTEGER | NOT NULL | py: `0` |
+| `aktywna` | BOOLEAN | NOT NULL | py: `True` |
+
+- UNIQUE (rodzaj, nazwa) `uq_slownik_dekoracji_nazwa`
+
+## `sorting_data`
+
+Model `SortingDataWpis` (`logistat/models/zwroty.py`). Cartons / Pallets jednej licencji lub wysylki w miesiacu.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `licencja_id` | INTEGER | PK, FK → `licencja_zwrotow.id` |  |
+| `rok` | INTEGER | PK |  |
+| `miesiac` | INTEGER | PK |  |
+| `cartons` | INTEGER |  |  |
+| `pallets` | INTEGER |  |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+
+## `stojak_dekoracji`
+
+Model `StojakDekoracji` (`logistat/models/dekoracje.py`). Gotowy stojak / display w stocku = nosnik (Dekoracje, 2026-10-28). Zaklada go pierwszy skan nosnika na stanowisku; POS (z listy Etykiet POS) i akcje przypisuje lider. Strefa = gdzie stoi teraz; ruchy w `ruch_stojaka`.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `nosnik` | VARCHAR(50) | NOT NULL, UNIQUE |  |
+| `pos_id` | INTEGER | FK → `pos_dekoracji.id`, INDEX |  |
+| `akcja_id` | INTEGER | FK → `akcja_dekoracji.id`, INDEX |  |
+| `strefa_id` | INTEGER | FK → `slownik_dekoracji.id`, INDEX |  |
+| `utworzono_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `utworzyl_id` | INTEGER | FK → `user.id` |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+
+## `szkolenie_czynnosci`
+
+Model `SzkolenieCzynnosci` (`logistat/models/zmiany.py`). Osoba przeszkolona w czynnosci (2026-10-13, operacje) — tylko wtedy mozna ja do tej czynnosci przydzielic. Wiersz = przeszkolony; brak wiersza = nie (nowa osoba i nowa czynnosc startuja bez szkolen). Istniejacych w dniu wdrozenia zaznacza raz `zaznacz_wszystkich_przeszkolonych()`.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `user_id` | INTEGER | PK, FK → `user.id` |  |
+| `activity_id` | INTEGER | PK, FK → `activity.id` |  |
+| `dodano_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `dodal_id` | INTEGER | FK → `user.id` |  |
+
+## `udzial_paczki`
+
+Model `UdzialPaczki` (`logistat/models/paczki.py`). Udzial jednej osoby w paczce, gdy pracuje przy niej wiecej niz jedna (2026-10-13).
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `carton_id` | INTEGER | NOT NULL, FK → `imported_carton.id`, INDEX |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id`, INDEX |  |
+| `rodzaj` | VARCHAR(20) | NOT NULL |  |
+| `start_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL |  |
+| `end_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+| `ilosci` | TEXT |  | py: `'{}'` |
+| `tabela` | TEXT |  |  |
+| `zamkniete_przez` | INTEGER | FK → `user.id` |  |
+
+## `user`
+
+Model `User` (`logistat/models/uzytkownicy.py`). —
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `username` | VARCHAR(100) | NOT NULL, UNIQUE |  |
+| `display_name` | VARCHAR(150) | NOT NULL |  |
+| `barcode_id` | VARCHAR(100) | UNIQUE |  |
+| `password_hash` | VARCHAR(200) |  |  |
+| `role` | VARCHAR(20) |  | py: `'operator'` |
+| `is_active_user` | BOOLEAN |  | py: `True` |
+| `created_at` | TIMESTAMP WITHOUT TIME ZONE |  | py: `teraz_utc()` |
+| `worker_type_id` | INTEGER | FK → `user_option.id` |  |
+| `shift_group_id` | INTEGER | FK → `user_option.id` |  |
+| `is_trainer` | BOOLEAN | NOT NULL | py: `False` |
+
+## `user_option`
+
+Model `UserOption` (`logistat/models/uzytkownicy.py`). Pozycja listy rozwijanej na koncie uzytkownika — tresc ustala admin.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `kind` | VARCHAR(30) | NOT NULL |  |
+| `name` | VARCHAR(100) | NOT NULL |  |
+| `sort_order` | INTEGER |  | py: `0` |
+
+- UNIQUE (kind, name) `uq_user_option_kind_name`
+
+## `worker_time_event`
+
+Model `WorkerTimeEvent` (`logistat/models/czas_pracy.py`). —
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id` |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id` |  |
+| `event_type` | VARCHAR(20) | NOT NULL |  |
+| `timestamp` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `recorded_by` | INTEGER | FK → `user.id` |  |
+| `is_manual` | BOOLEAN |  | py: `False` |
+| `note` | VARCHAR(300) |  |  |
+| `training_lead_id` | INTEGER | FK → `user.id` |  |
+
+- INDEX `ix_wte_user_shift` (user_id, shift_id)
+
+## `zadanie_dodatkowe`
+
+Model `ZadanieDodatkowe` (`logistat/models/zadania.py`). Wiersz ekranu Zadania dodatkowe: osoba na zmianie, dzial (`DZIALY` w logistat/zadania.py), czas od–do (naive UTC), czynnosc dodatkowa (NULL = brak) i komentarz. Kilka wierszy na osobe i zmiane.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `shift_id` | INTEGER | NOT NULL, FK → `shift.id`, INDEX |  |
+| `user_id` | INTEGER | NOT NULL, FK → `user.id`, INDEX |  |
+| `dzial` | VARCHAR(20) | NOT NULL |  |
+| `od` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL |  |
+| `do` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL |  |
+| `czynnosc_id` | INTEGER | FK → `czynnosc_dodatkowa.id` |  |
+| `komentarz` | VARCHAR(300) |  |  |
+| `wpisal_id` | INTEGER | FK → `user.id` |  |
+| `wpisano_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL | py: `teraz_utc()` |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |
+
+## `zwrot_paczki`
+
+Model `ZwrotPaczki` (`logistat/models/zwroty.py`). Jeden przyjety zwrot (Magazyn → Przyjęcie zwrotu, 2026-10-27) = jeden wiersz raportu Zwroty Paczek. Brand / kurier / Verpackungsvorschrift jako TEKST z chwili przyjecia — zmiana nazwy w Ustawieniach nie przepisuje historii raportu klienta. Date / Monat / Woche liczone z `przyjeto_at`.
+
+| Kolumna | Typ | Ograniczenia | Domyslnie |
+|---|---|---|---|
+| `id` | INTEGER | PK |  |
+| `paketnummer` | VARCHAR(100) | NOT NULL, INDEX |  |
+| `brand` | VARCHAR(100) | NOT NULL |  |
+| `pos_nummer` | VARCHAR(50) | NOT NULL |  |
+| `kurier` | VARCHAR(100) | NOT NULL |  |
+| `retoure` | INTEGER | NOT NULL |  |
+| `defekt` | INTEGER | NOT NULL | py: `0` |
+| `neuwarenueberschuss` | INTEGER | NOT NULL | py: `0` |
+| `silber` | INTEGER | NOT NULL | py: `0` |
+| `defektes_silber` | INTEGER | NOT NULL | py: `0` |
+| `reduzierte_ware` | INTEGER | NOT NULL | py: `0` |
+| `verpackungsvorschrift` | VARCHAR(100) | NOT NULL |  |
+| `przyjeto_at` | TIMESTAMP WITHOUT TIME ZONE | NOT NULL, INDEX | py: `teraz_utc()` |
+| `przyjal_id` | INTEGER | FK → `user.id` |  |
+| `token` | VARCHAR(64) | NOT NULL, UNIQUE |  |
+| `zmienil_id` | INTEGER | FK → `user.id` |  |
+| `zmieniono_at` | TIMESTAMP WITHOUT TIME ZONE |  |  |

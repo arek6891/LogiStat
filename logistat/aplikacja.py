@@ -2,12 +2,13 @@
 `create_app()` NIE dotyka bazy — schemat, migracje i seed: `logistat.baza.init_db()`."""
 import hmac
 import logging
+import mimetypes
 import os
 from datetime import timedelta
 
 from flask import Flask, jsonify, redirect, request, session, url_for
 from flask_login import current_user
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import Forbidden, HTTPException
 
 from logistat.config import (
     AUTORZY_APLIKACJI, DEFAULT_MAX_UPLOAD_MB, NAZWA_APLIKACJI, resolve_database_url,
@@ -30,6 +31,7 @@ def create_app():
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'
     _obsluga_bledow(app)
+    _ochrona(app)
     _szablony(app)
     _blueprinty(app)
     return app
@@ -90,6 +92,60 @@ def _obsluga_bledow(app):
         if request.path.startswith('/api/'):
             return jsonify({'error': komunikat}), 413
         return komunikat, 413
+
+
+# Naglowki bezpieczenstwa (audyt 2026-12-09) — ustawiane przez aplikacje, bo proxy IT
+# (10.15.12.67) nie jest nasze i nie wiemy, co dokleja. CSP: tylko wlasne zrodla;
+# 'unsafe-inline' dla skryptow zostaje, bo szablony maja bloki danych
+# `const X = {{ x|tojson }}` i handlery onclick — i tak blokuje obce skrypty, ramki,
+# wysylke formularzy i fetch na zewnatrz. Nowy zasob z zewnatrz = wpis tutaj
+# (lepiej: plik w static/vendor/, jak Chart.js i fonty).
+NAGLOWKI_BEZPIECZENSTWA = {
+    'Content-Security-Policy': (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+        "connect-src 'self'; object-src 'none'; base-uri 'self'; "
+        "form-action 'self'; frame-ancestors 'self'"),
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'same-origin',
+}
+
+# Metody zmieniajace dane. CSRF (audyt 2026-12-09): SameSite=Lax nie odroznia innych
+# aplikacji z tej samej domeny firmowej (ani Jewelry-Tracker na tym samym hoscie) —
+# dla przegladarki to "same-site". Sec-Fetch-Site liczy przegladarka sama, wiec dziala
+# tez za proxy, ktore przepisuje Host (porownanie Origin z Host by sie tam wysypalo).
+METODY_ZMIENIAJACE = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
+# 'none' = uzytkownik sam (pasek adresu, zakladka); brak naglowka = stara przegladarka,
+# skaner/skrypt bez przegladarki, testy — przepuszczamy (sesji i tak nie ma z obcej strony
+# poza same-site, a te przegladarki naglowek wysylaja).
+DOZWOLONE_SEC_FETCH_SITE = frozenset({'same-origin', 'none'})
+KOMUNIKAT_OBCA_STRONA = ('Żądanie z innej strony zostało odrzucone. '
+                         'Otwórz aplikację bezpośrednio i spróbuj ponownie.')
+
+
+# Fonty z static/vendor/: bez tego python-slim podaje .woff2 jako octet-stream.
+mimetypes.add_type('font/woff2', '.woff2')
+
+
+def _ochrona(app):
+    @app.before_request
+    def _odrzuc_obca_strone():
+        if request.method not in METODY_ZMIENIAJACE:
+            return None
+        zrodlo = request.headers.get('Sec-Fetch-Site')
+        if zrodlo is None or zrodlo in DOZWOLONE_SEC_FETCH_SITE:
+            return None
+        logging.getLogger(__name__).warning(
+            'Odrzucone %s %s: Sec-Fetch-Site=%s, Origin=%s', request.method, request.path,
+            zrodlo, request.headers.get('Origin'))
+        raise Forbidden(KOMUNIKAT_OBCA_STRONA)
+
+    @app.after_request
+    def _naglowki(odpowiedz):
+        for nazwa, wartosc in NAGLOWKI_BEZPIECZENSTWA.items():
+            odpowiedz.headers.setdefault(nazwa, wartosc)
+        return odpowiedz
 
 
 def _szablony(app):
