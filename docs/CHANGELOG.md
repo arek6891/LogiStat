@@ -1,5 +1,12 @@
 # LogiStat — Changelog
 
+## 2026-12-10 — Strony bez skryptów w HTML
+
+### Zmienione
+- Przeglądarka wykonuje już tylko skrypty z plików aplikacji (CSP bez `'unsafe-inline'`
+  dla skryptów). Gdyby ktoś przemycił kod np. w kodzie kreskowym z importu, nie uruchomi
+  się. Przyciski działają jak dotąd — zmieniło się tylko podpięcie zdarzeń w kodzie.
+
 ## 2026-12-09 — Audyt techniczny: zależności, kontener, bezpieczeństwo, dokumentacja
 
 ### Zmienione

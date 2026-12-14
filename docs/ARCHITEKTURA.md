@@ -503,9 +503,8 @@ poza struktura kodu. Poprawione w jednym PR:
   stanowisku wykresy nie dzialaly, a kazde otwarcie strony wysylalo IP do Google.
   Fonty to wersje zmienne (jeden plik na krój i zakres znakow, `latin-ext` = polskie).
 - **Naglowki bezpieczenstwa w aplikacji**, nie w proxy — proxy IT nie jest nasze,
-  a `docs/nginx-logistat.conf` zadnych nie ustawial. CSP ma `'unsafe-inline'` dla
-  skryptow (bloki danych `tojson`, handlery onclick); przeniesienie handlerow do JS
-  pozwoliloby to zdjac — osobna praca.
+  a `docs/nginx-logistat.conf` zadnych nie ustawial. CSP mial `'unsafe-inline'` dla
+  skryptow (bloki danych `tojson`, handlery onclick) — zdjete 2026-12-10, nizej.
 - **CSRF przez `Sec-Fetch-Site`.** SameSite=Lax chroni przed obcymi domenami, ale inne
   aplikacje pod ta sama domena firmowa (i Jewelry-Tracker na tym samym hoscie) sa dla
   przegladarki "same-site". Porownanie `Origin` z `Host` odpadlo: proxy moze przepisywac
@@ -514,3 +513,30 @@ poza struktura kodu. Poprawione w jednym PR:
   wywolaniach fetch to duzo pracy za niewielki zysk ponad to.
 - Swiadome kompromisy zostaja (opisane wyzej w tym pliku): reczne `MIGRACJE_KOLUMN`
   zamiast Alembica, JSON w Text, czynnosci rozpoznawane po nazwie, `Model.query`.
+
+### CSP bez skryptow w HTML (2026-12-10)
+
+`'unsafe-inline'` w `script-src` znaczylo, ze jedna dziura w escapowaniu (barcode z
+importu, nazwa z panelu admina w `innerHTML`) wykonuje kod z sesja lidera/admina —
+CSP nic by nie zatrzymal. Teraz przegladarka wykonuje tylko pliki z `/static` i bloki
+z nonce tego zadania:
+
+- **Bloki danych** `const X = {{ x|tojson }};` dostaly `nonce="{{ csp_nonce() }}"`.
+  Nonce jest w `request.environ`, nie w `g` — `g` siedzi w kontekscie aplikacji, a ten
+  testy trzymaja przez wiele zadan (nonce by sie powtarzal). Przeniesienie danych do
+  `<script type="application/json">` odpadlo: 19 stron i ich JS do przepisania, a
+  zasada „blok danych = `const`” (`test_js_w_plikach.py`) zostaje bez zmian.
+- **129 handlerow w szablonach i 9 w HTML budowanym przez JS** → `data-on-<zdarzenie>="fn"`
+  + `data-args` (tablica JSON) + `data-z-el` / `data-z-event`; jeden nasluch na
+  `document` w `base.js` (idzie w gore drzewa jak onclick, `<a href="#">` bez skoku).
+  Konwersja skryptem (proste `f(args)`), reszta recznie: skaner paczek (`enterPaczki`
+  zamiast lambdy z makra), strefa upuszczania pliku, link barcode w `/paczki`, Enter
+  w opcjach uzytkownikow (`data-on-enter`). Hover kart Panelu Admina i wierszy mapowania
+  krajow — CSS `:hover`.
+- **Najwieksze ryzyko to cichy martwy przycisk**: onclick przy CSP nie daje bledu na
+  serwerze, tylko wpis w konsoli. Stad `tests/test_csp_bez_inline.py`: brak `on…=` w
+  szablonach i JS, kazda nazwa z `data-on-*` to globalna `function` (const nie trafia do
+  `window`), kazdy blok `<script>` ma nonce, a wszystkie strony GET admina renderuja
+  sie z poprawnym JSON w `data-args` i nonce zgodnym z naglowkiem.
+- **Style zostaja z `'unsafe-inline'`** — ~650 atrybutow `style="..."` i style ustawiane
+  z JS; styl nie wykonuje kodu, zysk nie wart przepisania.

@@ -244,6 +244,11 @@ function qtyPrzelicz() {
     document.getElementById('qtySuma').textContent = suma;
 }
 
+// Klik w barcode otwiera ilosci z przycisku ✎ tego samego wiersza.
+function otworzQtyWiersza(link) {
+    otworzQty(link.closest('tr').querySelector('[data-cats]'));
+}
+
 function otworzQty(btn) {
     if (btn.dataset.edytor && btn.dataset.edytor !== 'stary') return otworzTabele(btn);
     qtyKartonId = btn.dataset.id;

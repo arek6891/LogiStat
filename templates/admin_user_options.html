@@ -17,9 +17,9 @@
         <div class="admin-list-item">
             <div style="font-weight:600;">{{ o.name }}</div>
             <div class="admin-actions">
-                <button class="btn btn-ghost btn-sm" onclick='renameOption({{ o.id }}, {{ o.name|tojson }})'>✏️ Zmień nazwę</button>
+                <button class="btn btn-ghost btn-sm" data-on-click="renameOption" data-args='[{{ o.id }}, {{ o.name|tojson }}]'>✏️ Zmień nazwę</button>
                 <button class="btn btn-ghost btn-sm" style="color:var(--danger);"
-                    onclick='deleteOption({{ o.id }}, {{ o.name|tojson }})'>🗑️</button>
+                    data-on-click="deleteOption" data-args='[{{ o.id }}, {{ o.name|tojson }}]'>🗑️</button>
             </div>
         </div>
         {% else %}
@@ -27,8 +27,8 @@
         {% endfor %}
         <div style="display:flex;gap:8px;margin-top:16px;">
             <input type="text" id="new_{{ kind }}" class="form-control" maxlength="100"
-                placeholder="Nowa pozycja..." onkeydown='if (event.key === "Enter") addOption({{ kind|tojson }})'>
-            <button class="btn btn-primary btn-sm" onclick='addOption({{ kind|tojson }})'>+ Dodaj</button>
+                placeholder="Nowa pozycja..." data-on-enter="addOption" data-args='[{{ kind|tojson }}]'>
+            <button class="btn btn-primary btn-sm" data-on-click="addOption" data-args='[{{ kind|tojson }}]'>+ Dodaj</button>
         </div>
     </div>
     {% endfor %}

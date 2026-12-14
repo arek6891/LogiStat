@@ -17,7 +17,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const DOSTAWY = {{ {'akcje': akcje, 'typy': typy, 'max_liczby': max_liczby}|tojson }};
 </script>
 <script src="{{ static_v('js/dekoracje_dostawy.js') }}"></script>

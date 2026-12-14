@@ -10,10 +10,10 @@
     <!-- Zakładki -->
     <div style="display:inline-flex;gap:4px;background:var(--bg-secondary);border-radius:var(--radius-sm);
                 padding:4px;margin-bottom:2rem;">
-        <button class="shift-tab active" id="tab-break"    onclick="switchMode('break')">☕ Przerwa</button>
-        <button class="shift-tab"        id="tab-other"    onclick="switchMode('other')">🚪 Inne</button>
-        <button class="shift-tab"        id="tab-training" onclick="switchMode('training')">🎓 Szkolenie</button>
-        <button class="shift-tab"        id="tab-work-end" onclick="switchMode('work_end')">🏁 Koniec pracy</button>
+        <button class="shift-tab active" id="tab-break"    data-on-click="switchMode" data-args='["break"]'>☕ Przerwa</button>
+        <button class="shift-tab"        id="tab-other"    data-on-click="switchMode" data-args='["other"]'>🚪 Inne</button>
+        <button class="shift-tab"        id="tab-training" data-on-click="switchMode" data-args='["training"]'>🎓 Szkolenie</button>
+        <button class="shift-tab"        id="tab-work-end" data-on-click="switchMode" data-args='["work_end"]'>🏁 Koniec pracy</button>
     </div>
 
     <!-- Etykieta trybu -->

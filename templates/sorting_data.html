@@ -54,7 +54,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const SORTING = {{ {'rok': dane.rok, 'licencje': dane.licencje | map(attribute='id') | list} | tojson }};
 </script>
 <script src="{{ static_v('js/sorting_data.js') }}"></script>

@@ -12,8 +12,8 @@
 </div>
 
 <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;flex-wrap:wrap;">
-    <button type="button" id="tabPrzeglad" class="btn btn-primary" onclick="pokazZakladke('przeglad')">📋 Przegląd ogólny</button>
-    <button type="button" id="tabOsoba" class="btn btn-secondary" onclick="pokazZakladke('osoba')">👤 Per pracownik</button>
+    <button type="button" id="tabPrzeglad" class="btn btn-primary" data-on-click="pokazZakladke" data-args='["przeglad"]'>📋 Przegląd ogólny</button>
+    <button type="button" id="tabOsoba" class="btn btn-secondary" data-on-click="pokazZakladke" data-args='["osoba"]'>👤 Per pracownik</button>
 </div>
 
 <!-- ══ Zakładka: przegląd ogólny ══════════════════════════════════════════ -->
@@ -22,15 +22,15 @@
         <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;">
             <div class="form-group" style="margin-bottom:0;">
                 <label>Od</label>
-                <input type="date" id="przegladOd" class="form-control" style="width:160px;" onchange="ladujPrzeglad()">
+                <input type="date" id="przegladOd" class="form-control" style="width:160px;" data-on-change="ladujPrzeglad">
             </div>
             <div class="form-group" style="margin-bottom:0;">
                 <label>Do</label>
-                <input type="date" id="przegladDo" class="form-control" style="width:160px;" onchange="ladujPrzeglad()">
+                <input type="date" id="przegladDo" class="form-control" style="width:160px;" data-on-change="ladujPrzeglad">
             </div>
-            <button class="btn btn-secondary" onclick="zakresDni(7)">7 dni</button>
-            <button class="btn btn-secondary" onclick="zakresDni(30)">30 dni</button>
-            <button class="btn btn-secondary" onclick="zakresDni(null)">Całość</button>
+            <button class="btn btn-secondary" data-on-click="zakresDni" data-args='[7]'>7 dni</button>
+            <button class="btn btn-secondary" data-on-click="zakresDni" data-args='[30]'>30 dni</button>
+            <button class="btn btn-secondary" data-on-click="zakresDni" data-args='[null]'>Całość</button>
 
             <div style="margin-left:auto;display:flex;gap:.5rem;align-items:flex-end;">
                 <div class="form-group" style="margin-bottom:0;">
@@ -40,7 +40,7 @@
                     <input type="number" id="celSztH" class="form-control" style="width:110px;"
                            min="0" step="1" value="{{ cel_szt_h }}">
                 </div>
-                <button class="btn btn-secondary" id="zapiszCelBtn" onclick="zapiszCel()">Zapisz cel</button>
+                <button class="btn btn-secondary" id="zapiszCelBtn" data-on-click="zapiszCel">Zapisz cel</button>
             </div>
         </div>
         <p style="color:var(--text-muted);font-size:.8rem;margin:.75rem 0 0;">
@@ -192,7 +192,7 @@
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Czynność</label>
                         <select id="filterActivity" class="form-control" style="width:180px;"
-                            onchange="loadUserStats()">
+                            data-on-change="loadUserStats">
                             <option value="">Wszystkie</option>
                             {% for a in activities %}
                             <option value="{{ a.id }}">{{ a.name }}</option>
@@ -202,12 +202,12 @@
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Od</label>
                         <input type="date" id="filterFrom" class="form-control" style="width:160px;"
-                            onchange="loadUserStats()">
+                            data-on-change="loadUserStats">
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Do</label>
                         <input type="date" id="filterTo" class="form-control" style="width:160px;"
-                            onchange="loadUserStats()">
+                            data-on-change="loadUserStats">
                     </div>
                 </div>
             </div>

@@ -34,7 +34,7 @@
                 </select>
             </div>
             <div style="display:flex; align-items:flex-end;">
-                <button class="btn btn-secondary" onclick="loadRates()">Pokaż stawki</button>
+                <button class="btn btn-secondary" data-on-click="loadRates">Pokaż stawki</button>
             </div>
         </div>
     </div>
@@ -47,10 +47,10 @@
     <div class="card-footer"
         style="display:none; justify-content:space-between; padding:1rem 1.5rem; background:rgb(var(--accent-rgb) / 0.03); border-top:1px solid var(--border);"
         id="ratesFooter">
-        <button class="btn btn-ghost" onclick="copyFromPreviousMonth()">📄 Skopiuj z poprzedniego miesiąca</button>
+        <button class="btn btn-ghost" data-on-click="copyFromPreviousMonth">📄 Skopiuj z poprzedniego miesiąca</button>
         <div style="display:flex;gap:12px;align-items:center;">
             <span id="ratesDirty" style="display:none;color:var(--warning);font-weight:600;font-size:0.85rem;">● Niezapisane zmiany stawek</span>
-            <button class="btn btn-primary" onclick="saveRates()">Zapisz stawki do bazy <span id="ratesMonthLabel"></span></button>
+            <button class="btn btn-primary" data-on-click="saveRates">Zapisz stawki do bazy <span id="ratesMonthLabel"></span></button>
         </div>
     </div>
 </div>
@@ -62,7 +62,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     const categoryLabels = {{ category_labels|tojson }};
     const categories = {{ categories|tojson }};
 </script>

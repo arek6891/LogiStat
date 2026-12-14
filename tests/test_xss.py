@@ -31,9 +31,10 @@ assert any(p.endswith('.js') for p in SZABLONY), 'brak static/js/*.js do sprawdz
 # `onclick="foo(${x})"` jest bezpieczne TYLKO dla wartosci liczbowych. Dla
 # tekstu escapeHtml nie pomaga: przegladarka dekoduje encje w atrybucie zanim
 # JS zobaczy string, wiec &quot; wraca jako " i zamyka literal.
-INLINE_HANDLER = re.compile(r'on\w+\s*=\s*([\'"])(?:(?!\1).)*\$\{(?P<wyr>[^}]*)\}')
+INLINE_HANDLER = re.compile(r'(?:on\w+|data-args)\s*=\s*([\'"])(?:(?!\1).)*\$\{(?P<wyr>[^}]*)\}')
 # Wyrazenie konczace sie na `id` (e.id, d.stat_id, w.user_id) — z bazy zawsze
-# liczba, wiec nie da sie nim wyjsc z atrybutu.
+# liczba, wiec nie da sie nim wyjsc z atrybutu. To samo dla data-args="[${x}]"
+# (2026-12-10, zamiast onclick) — tekst rozbilby JSON; tekst idzie przez data-* + dataset.
 DOZWOLONE_LICZBOWE = re.compile(r'^[A-Za-z_][\w.]*[Ii][Dd]$')
 
 

@@ -202,8 +202,8 @@ function odswiezSzkolenie() {
                 </div>
             </div>
             <div style="display:flex;gap:6px;">
-                ${s.trwa ? '<button class="btn btn-sm btn-danger" onclick="zakonczSzkolenie()">🏁 Zakończ szkolenie</button>' : ''}
-                <button class="btn btn-ghost btn-sm" onclick="zmienSzkolacego()">Zmień szkolącego</button>
+                ${s.trwa ? '<button class="btn btn-sm btn-danger" data-on-click="zakonczSzkolenie">🏁 Zakończ szkolenie</button>' : ''}
+                <button class="btn btn-ghost btn-sm" data-on-click="zmienSzkolacego">Zmień szkolącego</button>
             </div>
         </div>
         <div style="margin-top:.75rem;font-size:.8rem;color:var(--text-muted);">Osoby szkolone (${s.szkoleni.length})</div>

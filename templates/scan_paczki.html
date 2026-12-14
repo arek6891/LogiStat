@@ -207,13 +207,13 @@
 </style>
 {% endblock %}
 
-{% macro kroki(prefix, akcja, autofocus=False) %}
+{% macro kroki(prefix, autofocus=False) %}
         <div class="scan-step">
             <div class="scan-step-num active" id="{{ prefix }}-step1-num">1</div>
             <div class="scan-input-wrap">
                 <input type="text" id="{{ prefix }}-emp" placeholder="Zeskanuj kod pracownika…"
                     autocomplete="off" {% if autofocus %}autofocus{% endif %}
-                    onkeydown='handleKey(event, {{ (prefix ~ "-emp")|tojson }}, {{ (prefix ~ "-pkg")|tojson }})'>
+                    data-on-enter="potwierdzPracownika" data-args='[{{ prefix|tojson }}]'>
                 <div class="emp-name" id="{{ prefix }}-emp-name"></div>
             </div>
         </div>
@@ -223,7 +223,7 @@
             <div class="scan-input-wrap">
                 <input type="text" id="{{ prefix }}-pkg" placeholder="Zeskanuj kod paczki…"
                     autocomplete="off" disabled
-                    onkeydown='handleKey(event, {{ (prefix ~ "-pkg")|tojson }}, null, () => {{ akcja }})'>
+                    data-on-enter="enterPaczki" data-args='[{{ prefix|tojson }}]'>
             </div>
         </div>
 {% endmacro %}
@@ -247,9 +247,9 @@
                2026-10-23): Anuluj czerwony po lewej, zapis zielony po prawej. #}
             <div class="qty-foot">
                 <button type="button" class="btn przycisk-stanowiska przycisk-anuluj"
-                        onclick='anulujKoniec({{ prefix|tojson }})'>✖ Anuluj</button>
+                        data-on-click="anulujKoniec" data-args='[{{ prefix|tojson }}]'>✖ Anuluj</button>
                 <button type="button" class="btn przycisk-stanowiska przycisk-zapisz"
-                        onclick='zapiszIlosci({{ prefix|tojson }})'>{{ przycisk }}</button>
+                        data-on-click="zapiszIlosci" data-args='[{{ prefix|tojson }}]'>{{ przycisk }}</button>
             </div>
         </div>
 {% endmacro %}
@@ -264,17 +264,17 @@
 </div>
 
 <div class="scan-tabs">
-    <div class="scan-tab active" data-tab="start" onclick="switchTab('start')">▶️ Start paczki</div>
-    <div class="scan-tab" data-tab="end" onclick="switchTab('end')">🔴 Koniec paczki</div>
-    <div class="scan-tab" data-tab="dok" onclick="switchTab('dok')">📤 Paczka do dokończenia</div>
-    <div class="scan-tab" data-tab="zespol" onclick="switchTab('zespol')">👥 Pakowanie zespołowe</div>
+    <div class="scan-tab active" data-tab="start" data-on-click="switchTab" data-args='["start"]'>▶️ Start paczki</div>
+    <div class="scan-tab" data-tab="end" data-on-click="switchTab" data-args='["end"]'>🔴 Koniec paczki</div>
+    <div class="scan-tab" data-tab="dok" data-on-click="switchTab" data-args='["dok"]'>📤 Paczka do dokończenia</div>
+    <div class="scan-tab" data-tab="zespol" data-on-click="switchTab" data-args='["zespol"]'>👥 Pakowanie zespołowe</div>
 </div>
 
 <!-- TAB: Start paczki -->
 <div id="tab-start" class="tab-panel active">
     <div class="scan-card">
         <h3 style="margin-top:0;margin-bottom:24px;">Zarejestruj START procesowania</h3>
-        {{ kroki('start', 'submitStart()', autofocus=True) }}
+        {{ kroki('start', autofocus=True) }}
         <div class="result-box" id="start-result"></div>
         <div class="recent-list" id="start-recent" style="display:none;">
             <h4>Ostatnie skany (start)</h4>
@@ -287,7 +287,7 @@
 <div id="tab-end" class="tab-panel">
     <div class="scan-card z-tabela">
         <h3 style="margin-top:0;margin-bottom:24px;">Zarejestruj KONIEC procesowania</h3>
-        {{ kroki('end', "otworzPanelIlosci('end')") }}
+        {{ kroki('end') }}
         {{ panel_ilosci('end',
             '⚠️ Paczka NIE jest jeszcze zakończona — wpisz tylko to, co masz, i kliknij „Zapisz koniec" (albo Enter w ostatnim polu). Puste pole = 0.',
             '✅ Zapisz koniec') }}
@@ -305,7 +305,7 @@
         <h3 style="margin-top:0;margin-bottom:8px;">Paczka do dokończenia</h3>
         <p class="tab-opis">Koniec zmiany, a paczka nieskończona: wpisz sztuki, które przerobiłeś.
             Paczka <strong>nie zostanie zamknięta</strong> — następna osoba wbija zwykły „Start paczki".</p>
-        {{ kroki('dok', "otworzPanelIlosci('dok')") }}
+        {{ kroki('dok') }}
         {{ panel_ilosci('dok',
             '📤 Wpisz tylko to, co TY przerobiłeś (każdą sztukę raz: w tabeli jako pojedyncze, uszkodzone albo niesprocesowane, a podwójne i potrójne pod tabelą). Paczka zostanie otwarta dla następnej osoby.',
             '📤 Zapisz i przekaż') }}
@@ -323,7 +323,7 @@
         <h3 style="margin-top:0;margin-bottom:8px;">Pakowanie zespołowe</h3>
         <p class="tab-opis">Dołącz do paczki, którą już ktoś rozpoczął (decyzja lidera).
             Na koniec <strong>każdy</strong> wbija „Koniec paczki" i wpisuje swoje sztuki.</p>
-        {{ kroki('zespol', 'submitDolacz()') }}
+        {{ kroki('zespol') }}
         <div class="result-box" id="zespol-result"></div>
         <div class="recent-list" id="zespol-recent" style="display:none;">
             <h4>Ostatnio dołączeni</h4>

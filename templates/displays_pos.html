@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const POS_DANE = {{ {'lista': lista, 'ostatni_import': ostatni_import}|tojson }};
 </script>
 <script src="{{ static_v('js/displays_pos.js') }}"></script>

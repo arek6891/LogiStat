@@ -157,7 +157,7 @@
                     </div>
                     {% if edycja %}
                     <button class="btn btn-ghost btn-sm" style="padding:1px 5px;font-size:.65rem;margin-top:2px;"
-                        data-id="{{ s.id }}" onclick="przelaczNaSkany(this)"
+                        data-id="{{ s.id }}" data-on-click="przelaczNaSkany" data-z-el
                         title="Zastąp ręczne ilości sumą skanów">→ użyj skanów</button>
                     {% endif %}
                     {% endif %}
@@ -329,7 +329,7 @@
     }
 </style>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     const ratesByYm = {{ rates_by_ym|tojson }};
     const TOTAL_AMOUNT_BEZ = {{ total_amount_bez | tojson }};
     const KATEGORIE = {{ categories|tojson }};

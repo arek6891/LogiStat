@@ -39,7 +39,7 @@ function renderTable(data) {
                     data-date="${row.date}"
                     class="fc-input"
                     value="${parseInt(row.forecast) || 0}"
-                    oninput="updateDiff(this)">
+                    data-on-input="updateDiff" data-z-el>
             </td>
             <td><span class="badge-actual">${row.actual.toLocaleString('pl')}</span></td>
             <td class="${diffClass}" data-diff="${row.date}">${diffSign}${row.diff.toLocaleString('pl')}</td>

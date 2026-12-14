@@ -54,7 +54,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 const ZADANIA = {{ {'date': dzien.isoformat(), 'shift': zmiana, 'po_polnocy': godzin_po_polnocy}|tojson }};
 </script>
 <script src="{{ static_v('js/zadania_dodatkowe.js') }}"></script>

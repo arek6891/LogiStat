@@ -64,8 +64,10 @@ Szczegóły i uzasadnienia każdej reguły: `CLAUDE.md` i `docs/ARCHITEKTURA.md`
 ## 6. Frontend
 - [ ] Dane z bazy do `innerHTML` przez `escapeHtml()`.
 - [ ] JSON w atrybucie HTML: `data-x='{{ v | tojson }}'` (apostrofy).
-- [ ] Tekst z Jinja w inline handlerze tylko jako `onclick='f({{ x|tojson }})'` — nigdy
-      `onclick="f('{{ x }}')"` (przeglądarka odkodowuje `&#39;` przed JS; `test_xss.py`).
+- [ ] Zero JS w HTML (CSP bez `'unsafe-inline'` dla skryptów, 2026-12-10): blok danych
+      `<script nonce="{{ csp_nonce() }}">`, zdarzenia `data-on-click="fn"` +
+      `data-args='{{ [x]|tojson }}'` (apostrofy), `fn` = globalna `function`; hover w CSS.
+      `onclick=` przeglądarka po cichu ignoruje — martwy przycisk (`test_csp_bez_inline.py`).
 - [ ] Odpowiedź API z błędem zawsze pokazana (`pokazBladOdpowiedzi()`), nie tylko `if (res.ok)`.
 - [ ] Dzisiejsza data w JS: `dzisLokalnie()`, nigdy `valueAsDate` z `new Date()` (dzień UTC).
 - [ ] Kolory tylko tokenami (`var(--x)`, `rgb(var(--x-rgb) / a)`); wykresy przez `motyw()`;

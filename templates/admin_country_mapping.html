@@ -10,7 +10,7 @@
 <div class="card">
     <div class="card-header">
         <h3>Mapowania ({{ mappings|length }})</h3>
-        <button class="btn btn-primary btn-sm" onclick="showAddModal()">+ Dodaj mapowanie</button>
+        <button class="btn btn-primary btn-sm" data-on-click="showAddModal">+ Dodaj mapowanie</button>
     </div>
 
     <div style="overflow-x:auto;">
@@ -30,18 +30,17 @@
             </thead>
             <tbody id="mappingsBody">
                 {% for m in mappings %}
-                <tr style="border-bottom:1px solid var(--border);transition:background 0.15s;"
-                    onmouseover="this.style.background='rgb(var(--accent-rgb) / 0.05)'" onmouseout="this.style.background=''">
+                <tr style="border-bottom:1px solid var(--border);transition:background 0.15s;" class="wiersz-podswietlany">
                     <td style="padding:12px 16px;font-weight:500;">{{ m.country }}</td>
                     <td style="padding:12px 16px;"><code
                             style="background:rgb(var(--accent-rgb) / 0.15);padding:2px 8px;border-radius:4px;font-size:0.9rem;">{{ m.innenauftrag }}</code>
                     </td>
                     <td style="padding:12px 16px;text-align:right;">
                         <button class="btn btn-ghost btn-sm"
-                            onclick='editMapping({{ m.id }}, {{ m.country|tojson }}, {{ m.innenauftrag|tojson }})'>✏️
+                            data-on-click="editMapping" data-args='[{{ m.id }}, {{ m.country|tojson }}, {{ m.innenauftrag|tojson }}]'>✏️
                             Edytuj</button>
                         <button class="btn btn-ghost btn-sm" style="color:var(--danger);"
-                            onclick='deleteMapping({{ m.id }}, {{ m.country|tojson }})'>🗑️ Usuń</button>
+                            data-on-click="deleteMapping" data-args='[{{ m.id }}, {{ m.country|tojson }}]'>🗑️ Usuń</button>
                     </td>
                 </tr>
                 {% endfor %}
@@ -68,8 +67,8 @@
         </div>
         <input type="hidden" id="mappingId" value="">
         <div class="modal-actions">
-            <button class="btn btn-ghost" onclick="closeModal()">Anuluj</button>
-            <button class="btn btn-primary" onclick="saveMapping()">Zapisz</button>
+            <button class="btn btn-ghost" data-on-click="closeModal">Anuluj</button>
+            <button class="btn btn-primary" data-on-click="saveMapping">Zapisz</button>
         </div>
     </div>
 </div>
@@ -81,8 +80,8 @@
         <p>Czy na pewno chcesz usunąć mapowanie dla <strong id="deleteCountryName"></strong>?</p>
         <input type="hidden" id="deleteId" value="">
         <div class="modal-actions">
-            <button class="btn btn-ghost" onclick="closeDeleteModal()">Anuluj</button>
-            <button class="btn btn-danger" onclick="confirmDelete()">Usuń</button>
+            <button class="btn btn-ghost" data-on-click="closeDeleteModal">Anuluj</button>
+            <button class="btn btn-danger" data-on-click="confirmDelete">Usuń</button>
         </div>
     </div>
 </div>

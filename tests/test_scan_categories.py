@@ -289,7 +289,7 @@ def test_paczki_maja_przycisk_korekty_ilosci(leader_client, acting_admin):
 
     html = leader_client.get('/paczki').get_data(as_text=True)
 
-    assert 'otworzQty(this)' in html
+    assert 'data-on-click="otworzQty" data-z-el' in html
     assert '✎ Ilości' in html
 
 

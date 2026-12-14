@@ -1,5 +1,21 @@
 // Skrypt strony templates/import_csv.html (wyniesiony z szablonu 2026-10-16).
 // Dane z serwera: blok <script> w szablonie tuz przed tym plikiem.
+function plikNadStrefa(e) {
+    e.preventDefault();
+    const strefa = document.getElementById('dropZone');
+    strefa.style.borderColor = 'var(--accent)';
+    strefa.style.background = 'rgb(var(--accent-rgb) / .08)';
+}
+
+function plikPozaStrefa(strefa) {
+    strefa.style.borderColor = 'var(--border)';
+    strefa.style.background = 'transparent';
+}
+
+function wybranoPlik(pole) {
+    handleFile(pole.files[0]);
+}
+
 function handleDrop(e) {
     e.preventDefault();
     e.target.closest('#dropZone').style.borderColor = 'var(--border)';

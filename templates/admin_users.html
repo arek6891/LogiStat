@@ -11,7 +11,7 @@
 <div class="card">
     <div class="card-header">
         <h3>Użytkownicy</h3>
-        <button class="btn btn-primary btn-sm" onclick="showAddModal()">+ Dodaj użytkownika</button>
+        <button class="btn btn-primary btn-sm" data-on-click="showAddModal">+ Dodaj użytkownika</button>
     </div>
 
     <input type="text" id="userSearch" class="form-control" placeholder="Szukaj..." style="margin-bottom:16px;">
@@ -54,13 +54,13 @@
                 <a class="btn btn-ghost btn-sm" href="{{ url_for('czas_pracy.worker_times', user_id=user.id) }}"
                    title="Czasy pracy tej osoby w tym miesiącu">⏱ Czas pracy</a>
                 {% endif %}
-                <button class="btn btn-ghost btn-sm" onclick='editUser({{ user.id }}, {{ user.to_dict()|tojson }}, {{ szkolenia.get(user.id, [])|tojson }})'>✏️
+                <button class="btn btn-ghost btn-sm" data-on-click="editUser" data-args='[{{ user.id }}, {{ user.to_dict()|tojson }}, {{ szkolenia.get(user.id, [])|tojson }}]'>✏️
                     Edytuj</button>
                 {% if user.is_active_user %}
-                <button class="btn btn-ghost btn-sm" onclick="deactivateUser({{ user.id }})"
+                <button class="btn btn-ghost btn-sm" data-on-click="deactivateUser" data-args='[{{ user.id }}]'
                     style="color:var(--danger);">🚫</button>
                 {% else %}
-                <button class="btn btn-ghost btn-sm" onclick="activateUser({{ user.id }})"
+                <button class="btn btn-ghost btn-sm" data-on-click="activateUser" data-args='[{{ user.id }}]'
                     style="color:var(--success);">✅</button>
                 {% endif %}
             </div>
@@ -158,8 +158,8 @@
                 {% endfor %}
             </div>
             <div style="display:flex;gap:8px;margin-top:4px;">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="zaznaczCzynnosci(true)">Zaznacz wszystkie</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="zaznaczCzynnosci(false)">Odznacz wszystkie</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-on-click="zaznaczCzynnosci" data-args='[true]'>Zaznacz wszystkie</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-on-click="zaznaczCzynnosci" data-args='[false]'>Odznacz wszystkie</button>
             </div>
             <small style="color:var(--text-muted);">
                 Do czynności bez szkolenia nie da się przydzielić tej osoby w Przydzielaniu.
@@ -169,8 +169,8 @@
         </div>
 
         <div class="modal-actions">
-            <button class="btn btn-ghost" onclick="closeModal()">Anuluj</button>
-            <button class="btn btn-primary" onclick="saveUser()">Zapisz</button>
+            <button class="btn btn-ghost" data-on-click="closeModal">Anuluj</button>
+            <button class="btn btn-primary" data-on-click="saveUser">Zapisz</button>
         </div>
     </div>
 </div>
